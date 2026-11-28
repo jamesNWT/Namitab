@@ -1,6 +1,5 @@
-import type { Config } from './schema';
-import type { Result } from './../result';
-import type { Shortcut } from './schema';
+import type { Config, Shortcut } from './schema';
+import type { Result } from '../result';
 import { migrateConfig } from './migrate';
 
 export function addShortcut(
@@ -8,15 +7,10 @@ export function addShortcut(
 	info: { name: string; url: string; category: string },
 	id: string
 ): Result<Config> {
-	const maxOrder = config.shortcuts.reduce(
-		(prevMax, current) => {
-			return prevMax && prevMax.order > current.order ? prevMax : current;
-		},
-		{ order: 0 }
-	).order;
+	const maxOrder = config.shortcuts.reduce((max, sc) => Math.max(max, sc.order), 0);
 
 	const shortcut: Shortcut = {
-		id: id,
+		id,
 		name: info.name,
 		url: info.url,
 		category: info.category,
@@ -27,13 +21,11 @@ export function addShortcut(
 }
 
 export function removeShortcut(config: Config, name: string): Result<Config> {
-	const priorLen = config.shortcuts.length;
-
 	const newShortcuts = config.shortcuts.filter((sc) => sc.name !== name);
 
-	if (priorLen == newShortcuts.length) {
+	if (newShortcuts.length === config.shortcuts.length) {
 		return { ok: false, error: `no shortcut with name ${name} in config to remove` };
 	}
 
-	return migrateConfig({...config, shortcuts: newShortcuts});
+	return migrateConfig({ ...config, shortcuts: newShortcuts });
 }

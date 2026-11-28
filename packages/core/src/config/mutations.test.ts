@@ -2,7 +2,6 @@ import { describe, it, expect, assert } from 'vitest';
 import { defaultConfig } from './defaults';
 import { addShortcut, removeShortcut } from './mutations';
 import type { Config } from './schema';
-import { Shortcut } from './schema';
 
 const exampleShortcutA = {
 	id: 'a',
@@ -13,16 +12,21 @@ const exampleShortcutA = {
 };
 
 const exampleShortcutB = {
-    id: 'b',
-    name: 'yt',
-    url: 'https://www.youtube.com',
-    category: 'personal',
-    order: 99
-}
+	id: 'b',
+	name: 'yt',
+	url: 'https://www.youtube.com',
+	category: 'personal',
+	order: 99
+};
 
 const exampleConfig: Config = {
 	...defaultConfig,
 	shortcuts: [exampleShortcutA]
+};
+
+const twoShortcutConfig: Config = {
+	...exampleConfig,
+	shortcuts: [exampleShortcutA, exampleShortcutB]
 };
 
 const exampleInfo = { name: 'gh', url: 'https://github.com', category: 'dev' };
@@ -55,48 +59,44 @@ describe('addShortcut', () => {
 		expect(res.error).toContain('shortcut names must be unique');
 	});
 
-    it('adds a new shortcut with order (max existing order)+1 even if there are gaps', () => {
-        const twoShortcutConfig = {...exampleConfig, shortcuts: [...exampleConfig.shortcuts, exampleShortcutB]};
-        const newName = 'claude';
+	it('adds a new shortcut with order (max existing order)+1 even if there are gaps', () => {
+		const newName = 'claude';
 
-        const res = addShortcut(
-            twoShortcutConfig,
-            { name: newName, url: 'https://claude.ai/new', category: 'dev'},
-            'c'
-        );
+		const res = addShortcut(
+			twoShortcutConfig,
+			{ name: newName, url: 'https://claude.ai/new', category: 'dev' },
+			'c'
+		);
 
+		assert.isTrue(res.ok);
 
-        assert.isTrue(res.ok);
+		expect(res.value.shortcuts.length).toEqual(3);
 
-        expect(res.value.shortcuts.length).toEqual(3);
+		const newShortcut = res.value.shortcuts.find((sc) => sc.name === newName);
 
-        const newShortcut = res.value.shortcuts.find(sc => sc.name == newName);
+		assert.isDefined(newShortcut);
 
-        assert.isDefined(newShortcut);
-
-        expect(newShortcut.order).toEqual(100);
-
-
-    });
+		expect(newShortcut.order).toEqual(100);
+	});
 });
 
 describe('removeShortcut', () => {
-    it('Does not mutate the passed-in config object', () => {
-        const snapshot = structuredClone(exampleConfig);
-        removeShortcut(exampleConfig, 'gh');
-        expect(snapshot).toEqual(exampleConfig);
-    });
+	it('Does not mutate the passed-in config object', () => {
+		const snapshot = structuredClone(exampleConfig);
+		removeShortcut(exampleConfig, 'gh');
+		expect(snapshot).toEqual(exampleConfig);
+	});
 
-    it('Removes the shortcut with the given name', () => {
-        const res = removeShortcut(exampleConfig, 'gh');
-        assert.isTrue(res.ok);
-        expect(res.value.shortcuts.length).toEqual(0);
-    })
+	it('Removes the shortcut with the given name', () => {
+		const res = removeShortcut(twoShortcutConfig, 'gh');
+		assert.isTrue(res.ok);
+		expect(res.value.shortcuts).toEqual([exampleShortcutB]);
+	});
 
-    it('Returns an informative result when a name that doesn\'t exist is specified', () => {
-        const badName = 'something';
-        const res = removeShortcut(exampleConfig, badName);
-        assert.isFalse(res.ok);
-        expect(res.error).toContain(`no shortcut with name ${badName}`);
-    })
-})
+	it("Returns an informative result when a name that doesn't exist is specified", () => {
+		const badName = 'something';
+		const res = removeShortcut(exampleConfig, badName);
+		assert.isFalse(res.ok);
+		expect(res.error).toContain(`no shortcut with name ${badName}`);
+	});
+});
