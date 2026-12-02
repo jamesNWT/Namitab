@@ -121,14 +121,12 @@ Tab A: set() ──► setItem ──► emit() ──► Tab A's store updates 
 
 which is why we add the handleStorageEvent registered with the browser (not this.listeners).
 
-**Async command handlers**: TODO
+**Async command handlers**: Command handlers are changed from synchronous returning our Result type to asynchronous, so that rejected promises from the storage layer can be caught at ConfigStore in the web module and turned into an informative error message to the user. 
+
+To be clear, we use Result.ok = false within the stack to handle expected "unhappy path" scenarios, but any real unexpected failure from the StorageAdapter (eg: a failed write because the write quota was exceeded) gets caught at the app/web ConfigStore layer, so that the UI can be provided with a true failure message. Without async command handlers, the async modifications to browser storage are forced to return a ok: true Result in the synchronous handlers before the modification actually finishes, resulting in possible uncaught unexpected failures like write quota excesses. 
+
+We let Command handlers return `Result<void> | Promise<Result<void>>` to allow truly synchronous commands to have synchronous implementations (when we await synchr0nous commands the result just passes through). 
 
 ## Current goal:
 
-Async command handlers, in order to let failable localStorage or browser.storage.sync operations propogate a rejected promise all the way up to the UI layer, instead of forcing a result in the core layer.
-
-then:
-
-Write the ConfigStore conrete implemtation alongside the first svelte UI components:
-
-`ConfigStore` (wraps a `StorageAdapter`, holds reactive state, satisfies `ConfigStoreLike`) doesn't exist yet, and deliberately so: its home — plain TS inside `packages/core` vs. Svelte-native (runes) inside `apps/web` — depends on what a real Svelte component actually needs, which isn't known without one. Current plan: build it alongside the first real `apps/web` UI work rather than as its own preceding slice. It also needs to reassemble `StorageAdapter.getAll()`'s flat, per-key map (e.g. `shortcut:<id>`) into the nested shape `migrateConfig` expects, and do the reverse on writes — this doesn't exist anywhere yet either.
+Svelte's ConfigStore
