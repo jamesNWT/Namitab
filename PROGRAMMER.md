@@ -86,8 +86,47 @@ We also implemented a Result<T> type at the top level of the nanitab/core module
 
 I stumbled into unexpected test case fails on windows that didn't happen on linux, which I'm pretty sure came from mismatched node envionments, so I spent a surprising amount of time thinking about and expirementing with methods to control the development environment across platforms. I settled on using package.json's devEngines object to enforce a version and, at least on linux, mise to manage my node install. I will probably use mise as well on windows, but the reason I chose to use package.json and devEngines is so that the method by which a developer gets the right development engines is not set in stone. For a project that is just a node-based front end, this is probably enough.
 
+### Preparations for ConfigStore concrete implementation and first svelte components.
+
+**serialize.ts**: Because we're going to use `browser.storage.sync` to store the config when the app is used as a browser extension, and that API has some limitations, we need to write some custom serialization functions. From the header of `serialize.ts`:
+
+> browser.storage.sync has a per-item size limit and a write rate limit, so we can't store the entire
+> Config blob all at once.
+> 
+> Furthermore, when using browser.storage.sync, syncing the whole blob at once means that concurrent
+> edits on two devices would only keep the last one. 
+> 
+> To handle this, we serialize the Config object into a Record with one key per section and one key
+> per shortcut and store the key value pairs individually.
+
+The file itself handles flattening the Config structure into a Record of K/V pairs with the shortcuts object pulled up out of an array into keys on the record (to satisfy the per-item size limit). It also does the other direction - transforming the flattened Config Record into the Config object, though it doesn't validate the constructed Config itself (that is left to whereever migrateConfig will be called against the constructed Config). Finally, it has a function that computes the difference between a "previous" and "next" configuration, and returns that difference in such a way that a granular update can be made to the persisted config.
+
+We also use this logic/structure for localStorage (the self-hosted persistence solution), since it will work there too, even though that system doesn't have these constraints.
+
+**mutations.ts**: functions specifically for adding and removing shortcuts from the config, as in the Config object stored in memory, not the CRUD operations to the persistent layer.
+
+These are the framework-agnostic computations that are going to be used by ConfigStore, which will be the Svelte component that is responsible for actually changing the config for the svelte app.
+
+**Aside: Understanding the vibe: The handleStorageEvent arrow function in localStorageAdapter:**
+
+If NamiTab is open in two tabs at once, the open tab's set() and remove() functions will update the UI through emit() themselves, but the other tab won't be updated. We can leverage the browser's window event "storage" to update the non-open tab as well:
+
+Tab A: set() ──► setItem ──► emit() ──► Tab A's store updates    (same tab: we emit manually)
+                      │
+                      └─ browser fires 'storage' in Tab B
+                                     │
+  Tab B: handleStorageEvent ──► parse ──► emit() ──► Tab B's store updates
+
+which is why we add the handleStorageEvent registered with the browser (not this.listeners).
+
+**Async command handlers**: TODO
+
 ## Current goal:
 
-Begin work on the svelte app. Also, understand to what extent the extension will be dependent on the svelte app.
+Async command handlers, in order to let failable localStorage or browser.storage.sync operations propogate a rejected promise all the way up to the UI layer, instead of forcing a result in the core layer.
+
+then:
+
+Write the ConfigStore conrete implemtation alongside the first svelte UI components:
 
 `ConfigStore` (wraps a `StorageAdapter`, holds reactive state, satisfies `ConfigStoreLike`) doesn't exist yet, and deliberately so: its home — plain TS inside `packages/core` vs. Svelte-native (runes) inside `apps/web` — depends on what a real Svelte component actually needs, which isn't known without one. Current plan: build it alongside the first real `apps/web` UI work rather than as its own preceding slice. It also needs to reassemble `StorageAdapter.getAll()`'s flat, per-key map (e.g. `shortcut:<id>`) into the nested shape `migrateConfig` expects, and do the reverse on writes — this doesn't exist anywhere yet either.
