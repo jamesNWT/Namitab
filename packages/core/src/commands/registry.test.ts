@@ -78,7 +78,7 @@ describe('dispatchCommand', () => {
 		expect(result.ok).toBe(false);
 	});
 
-	it('propogates a store error for -a', async () => {
+	it('propagates a store error for -a', async () => {
 		const addShortcut = vi.fn<ConfigStoreLike['addShortcut']>(async () => ({
 			ok: false,
 			error: 'duplicate'
@@ -89,7 +89,7 @@ describe('dispatchCommand', () => {
 		expect(result.error).toBe('duplicate');
 	});
 
-	it('propogates a store error for -r', async () => {
+	it('propagates a store error for -r', async () => {
 		const removeShortcut = vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({
 			ok: false,
 			error: 'key not found'
