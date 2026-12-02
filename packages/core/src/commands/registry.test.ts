@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, assert } from 'vitest';
 import { dispatchCommand } from './registry';
 import { defaultConfig } from '../config/defaults';
 import type { ConfigStoreLike, CommandContext } from './types';
@@ -77,4 +77,38 @@ describe('dispatchCommand', () => {
 		const result = await dispatchCommand('-z whatever', defaultConfig, ctx);
 		expect(result.ok).toBe(false);
 	});
+
+	it('propogates a store error for -a', async () => {
+		const addShortcut = vi.fn<ConfigStoreLike['addShortcut']>(async () => ({ ok: false, error: 'duplicate' }));
+		const { ctx } = createContext( { addShortcut } );
+		const result = await dispatchCommand('-a foo https://example.com misc', defaultConfig, ctx);
+		assert.isFalse(result.ok);
+		expect(result.error).toContain('duplicate');
+	});
+
+	it('propogates a store error for -r', async () => {
+		const removeShortcut = vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({ ok: false, error: 'key not found' }));
+		const { ctx } = createContext( { removeShortcut } );
+		const result = await dispatchCommand('-r foo', defaultConfig, ctx);
+		assert.isFalse(result.ok);
+		expect(result.error).toContain('key not found');
+	});
+
+	it('returns ok: false when -r is called with no name', async () => {
+		const { ctx } = createContext();
+		const result = await dispatchCommand('-r', defaultConfig, ctx);
+		assert.isFalse(result.ok);
+		expect(result.error).toContain('usage: -r name');
+
+		// also check trailing whitespace
+		const result2 = await dispatchCommand('-r   \t ', defaultConfig, ctx);
+		assert.isFalse(result2.ok);
+		expect(result.error).toContain('usage: -r name');
+	});
+
+	it('calls removeShortcut with -r foo', async () => {
+		const { ctx } = createContext();
+		await dispatchCommand('-r foo', defaultConfig, ctx);
+		expect(ctx.store.removeShortcut).toBeCalled();
+	})
 });
