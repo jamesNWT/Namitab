@@ -83,7 +83,7 @@ describe('dispatchCommand', () => {
 		const { ctx } = createContext( { addShortcut } );
 		const result = await dispatchCommand('-a foo https://example.com misc', defaultConfig, ctx);
 		assert.isFalse(result.ok);
-		expect(result.error).toContain('duplicate');
+		expect(result.error).toBe('duplicate');
 	});
 
 	it('propogates a store error for -r', async () => {
@@ -91,10 +91,10 @@ describe('dispatchCommand', () => {
 		const { ctx } = createContext( { removeShortcut } );
 		const result = await dispatchCommand('-r foo', defaultConfig, ctx);
 		assert.isFalse(result.ok);
-		expect(result.error).toContain('key not found');
+		expect(result.error).toBe('key not found');
 	});
 
-	it('returns ok: false when -r is called with no name', async () => {
+	it('returns ok: false when -r is called with no name, and doesn\'t call the store', async () => {
 		const { ctx } = createContext();
 		const result = await dispatchCommand('-r', defaultConfig, ctx);
 		assert.isFalse(result.ok);
@@ -103,12 +103,14 @@ describe('dispatchCommand', () => {
 		// also check trailing whitespace
 		const result2 = await dispatchCommand('-r   \t ', defaultConfig, ctx);
 		assert.isFalse(result2.ok);
-		expect(result.error).toContain('usage: -r name');
+		expect(result2.error).toContain('usage: -r name');
+
+		expect(ctx.store.removeShortcut).not.toHaveBeenCalled();
 	});
 
 	it('calls removeShortcut with -r foo', async () => {
 		const { ctx } = createContext();
 		await dispatchCommand('-r foo', defaultConfig, ctx);
-		expect(ctx.store.removeShortcut).toBeCalled();
+		expect(ctx.store.removeShortcut).toHaveBeenCalledWith('foo')
 	})
 });
