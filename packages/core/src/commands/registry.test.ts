@@ -79,22 +79,28 @@ describe('dispatchCommand', () => {
 	});
 
 	it('propogates a store error for -a', async () => {
-		const addShortcut = vi.fn<ConfigStoreLike['addShortcut']>(async () => ({ ok: false, error: 'duplicate' }));
-		const { ctx } = createContext( { addShortcut } );
+		const addShortcut = vi.fn<ConfigStoreLike['addShortcut']>(async () => ({
+			ok: false,
+			error: 'duplicate'
+		}));
+		const { ctx } = createContext({ addShortcut });
 		const result = await dispatchCommand('-a foo https://example.com misc', defaultConfig, ctx);
 		assert.isFalse(result.ok);
 		expect(result.error).toBe('duplicate');
 	});
 
 	it('propogates a store error for -r', async () => {
-		const removeShortcut = vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({ ok: false, error: 'key not found' }));
-		const { ctx } = createContext( { removeShortcut } );
+		const removeShortcut = vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({
+			ok: false,
+			error: 'key not found'
+		}));
+		const { ctx } = createContext({ removeShortcut });
 		const result = await dispatchCommand('-r foo', defaultConfig, ctx);
 		assert.isFalse(result.ok);
 		expect(result.error).toBe('key not found');
 	});
 
-	it('returns ok: false when -r is called with no name, and doesn\'t call the store', async () => {
+	it("returns ok: false when -r is called with no name, and doesn't call the store", async () => {
 		const { ctx } = createContext();
 		const result = await dispatchCommand('-r', defaultConfig, ctx);
 		assert.isFalse(result.ok);
@@ -111,6 +117,6 @@ describe('dispatchCommand', () => {
 	it('calls removeShortcut with -r foo', async () => {
 		const { ctx } = createContext();
 		await dispatchCommand('-r foo', defaultConfig, ctx);
-		expect(ctx.store.removeShortcut).toHaveBeenCalledWith('foo')
-	})
+		expect(ctx.store.removeShortcut).toHaveBeenCalledWith('foo');
+	});
 });
