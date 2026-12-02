@@ -11,9 +11,12 @@ export class LocalStorageAdapter implements StorageAdapter {
 	constructor(storage: Storage = globalThis.localStorage) {
 		this.storage = storage;
 
-		// The native `storage` event never fires in the tab that made the
-		// write, only in other tabs — guarded so importing this module in a
-		// non-browser context (future CLI/build script) doesn't throw.
+		// Cross-tab sync: the browser fires `storage` only in *other* tabs
+		// that share this origin, never in the tab that made the write —
+		// which is why set()/remove() call emit() themselves.
+		//
+		// The guard is for non-browser contexts (e.g. a future CLI/build
+		// script), where `window` doesn't exist and there are no other tabs.
 		if (typeof window !== 'undefined') {
 			window.addEventListener('storage', this.handleStorageEvent);
 		}
