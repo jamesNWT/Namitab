@@ -26,24 +26,24 @@ export const staticCommands = {
 	addShortcut: {
 		prefix: '-a',
 		description: 'Add a shortcut: -a name url category',
-		handler: (args, ctx) => {
+		handler: async (args, ctx) => {
 			const [name, url, category] = args.trim().split(/\s+/).filter(Boolean);
 			if (!name || !url || !category) {
 				return { ok: false, error: 'usage: -a name url category' };
 			}
-			const result = ctx.store.addShortcut(name, url, category);
+			const result = await ctx.store.addShortcut(name, url, category);
 			return result.ok ? { ok: true, value: undefined } : result;
 		}
 	},
 	removeShortcut: {
 		prefix: '-r',
 		description: 'Remove a shortcut: -r name',
-		handler: (args, ctx) => {
+		handler: async (args, ctx) => {
 			const name = args.trim();
 			if (!name) {
 				return { ok: false, error: 'usage: -r name' };
 			}
-			return ctx.store.removeShortcut(name);
+			return await ctx.store.removeShortcut(name);
 		}
 	},
 	gotoShortcut: {
@@ -67,7 +67,7 @@ export function buildCommands(config: Config): Command[] {
 	return [...buildSearchEngineCommands(config.searchEngines), ...Object.values(staticCommands)];
 }
 
-export function dispatchCommand(input: string, config: Config, ctx: CommandContext): Result<void> {
+export async function dispatchCommand(input: string, config: Config, ctx: CommandContext): Promise<Result<void>> {
 	const { prefix, args } = parseCommandInput(input);
 
 	if (prefix === null) {
@@ -84,5 +84,5 @@ export function dispatchCommand(input: string, config: Config, ctx: CommandConte
 	if (!command) {
 		return { ok: false, error: `unknown command: ${prefix}` };
 	}
-	return command.handler(args, ctx);
+	return await command.handler(args, ctx);
 }
