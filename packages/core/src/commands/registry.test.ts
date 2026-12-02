@@ -10,8 +10,14 @@ function createContext(overrides: Partial<ConfigStoreLike> = {}): {
 } {
 	const navigate = vi.fn();
 	const store: ConfigStoreLike = {
-		addShortcut: vi.fn<ConfigStoreLike['addShortcut']>(async () => ({ ok: true, value: {} as Shortcut })),
-		removeShortcut: vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({ ok: true, value: undefined })),
+		addShortcut: vi.fn<ConfigStoreLike['addShortcut']>(async () => ({
+			ok: true,
+			value: {} as Shortcut
+		})),
+		removeShortcut: vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({
+			ok: true,
+			value: undefined
+		})),
 		findShortcutByName: vi.fn(() => undefined),
 		...overrides
 	};

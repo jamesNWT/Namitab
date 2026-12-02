@@ -67,7 +67,11 @@ export function buildCommands(config: Config): Command[] {
 	return [...buildSearchEngineCommands(config.searchEngines), ...Object.values(staticCommands)];
 }
 
-export async function dispatchCommand(input: string, config: Config, ctx: CommandContext): Promise<Result<void>> {
+export async function dispatchCommand(
+	input: string,
+	config: Config,
+	ctx: CommandContext
+): Promise<Result<void>> {
 	const { prefix, args } = parseCommandInput(input);
 
 	if (prefix === null) {

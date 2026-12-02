@@ -92,10 +92,10 @@ I stumbled into unexpected test case fails on windows that didn't happen on linu
 
 > browser.storage.sync has a per-item size limit and a write rate limit, so we can't store the entire
 > Config blob all at once.
-> 
+>
 > Furthermore, when using browser.storage.sync, syncing the whole blob at once means that concurrent
-> edits on two devices would only keep the last one. 
-> 
+> edits on two devices would only keep the last one.
+>
 > To handle this, we serialize the Config object into a Record with one key per section and one key
 > per shortcut and store the key value pairs individually.
 
@@ -111,11 +111,13 @@ These are the framework-agnostic computations that are going to be used by Confi
 
 If NamiTab is open in two tabs at once, the open tab's set() and remove() functions will update the UI through emit() themselves, but the other tab won't be updated. We can leverage the browser's window event "storage" to update the non-open tab as well:
 
+```ASCII
 Tab A: set() ──► setItem ──► emit() ──► Tab A's store updates    (same tab: we emit manually)
                       │
                       └─ browser fires 'storage' in Tab B
                                      │
   Tab B: handleStorageEvent ──► parse ──► emit() ──► Tab B's store updates
+```
 
 which is why we add the handleStorageEvent registered with the browser (not this.listeners).
 
