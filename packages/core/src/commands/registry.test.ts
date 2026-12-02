@@ -10,8 +10,8 @@ function createContext(overrides: Partial<ConfigStoreLike> = {}): {
 } {
 	const navigate = vi.fn();
 	const store: ConfigStoreLike = {
-		addShortcut: vi.fn(),
-		removeShortcut: vi.fn(),
+		addShortcut: vi.fn<ConfigStoreLike['addShortcut']>(async () => ({ ok: true, value: {} as Shortcut })),
+		removeShortcut: vi.fn<ConfigStoreLike['removeShortcut']>(async () => ({ ok: true, value: undefined })),
 		findShortcutByName: vi.fn(() => undefined),
 		...overrides
 	};
@@ -40,11 +40,10 @@ describe('dispatchCommand', () => {
 		expect(ctx.store.addShortcut).not.toHaveBeenCalled();
 	});
 
-	it('calls addShortcut with parsed positional args for -a', () => {
-		const addShortcut = vi.fn(async () => ({ ok: true as const, value: {} as Shortcut }));
-		const { ctx } = createContext({ addShortcut });
-		dispatchCommand('-a foo https://example.com misc', defaultConfig, ctx);
-		expect(addShortcut).toHaveBeenCalledWith('foo', 'https://example.com', 'misc');
+	it('calls addShortcut with parsed positional args for -a', async () => {
+		const { ctx } = createContext();
+		await dispatchCommand('-a foo https://example.com misc', defaultConfig, ctx);
+		expect(ctx.store.addShortcut).toHaveBeenCalledWith('foo', 'https://example.com', 'misc');
 	});
 
 	it('navigates to a known shortcut for -s', async () => {
@@ -63,8 +62,8 @@ describe('dispatchCommand', () => {
 
 	it('returns a clean ok:false for -s on an unknown shortcut, without throwing', async () => {
 		const { ctx } = createContext();
-		await expect(() => dispatchCommand('-s missing', defaultConfig, ctx)).not.toThrow();
-		expect((await dispatchCommand('-s missing', defaultConfig, ctx).then()).ok).toBe(false);
+		const result = await dispatchCommand('-s missing', defaultConfig, ctx);
+		expect(result.ok).toBe(false);
 	});
 
 	it('returns ok:false for an unknown prefix', async () => {
