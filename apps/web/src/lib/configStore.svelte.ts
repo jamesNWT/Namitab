@@ -53,30 +53,19 @@ export class ConfigStore implements ConfigStoreLike {
 		
         const id = crypto.randomUUID();
 
-        const result = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
+        const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
 		
-        if (result.ok) {
-			const next: Config = result.value;
+        if(!resultAdd.ok) { return resultAdd; }
 
-			// Attempt write to storage.
-			try {
-				await this.persist(next);
-			} catch (e) {
-				return {ok: false, error: e instanceof Error ? e.message : String(e)}
-			}
+		const resultPersist = await this.persist(resultAdd.value);
 
-			// only after the adapter sets the new config do we update our in-memory state.
-            this.#stored = toStorageEntries(next);
-			this.#config = next;
+		if (!resultPersist.ok) { return resultPersist; }
 
-			// Get the Shortcut to return out of the new state, but this seems inelegant
-			const newShortcut = this.config.shortcuts.find((sc) => sc.id === id);
-			if (newShortcut === undefined) {
-				return { ok: false, error: 'added shortcut missing from result' };
-			}
-			return { ok: true, value: newShortcut };
-		}
-		return result;
+		const newShortCut = this.#config.shortcuts.find(sc => sc.id === id);
+
+		if(newShortCut === undefined) { return { ok: false, error: 'shortcut added but not found in new config' }; }
+
+		return { ok: true, value: newShortCut }; 
 	}
 
 	async removeShortcut(name: string): Promise<Result<void>> {
@@ -87,10 +76,21 @@ export class ConfigStore implements ConfigStoreLike {
 		return { id: 'foo', name: 'bar', url: 'https://example.com', category: 'misc', order: 1 };
 	}
 
-	private async persist(next: Config) {
-		const diff = diffStorageEntries(this.#stored, toStorageEntries(next));
+	// write next and make it current, or do nothing and return ok: false
+	private async persist(next: Config): Promise<Result<void>> {
+		const nextEntries = toStorageEntries(next);
+		const diff = diffStorageEntries(this.#stored, nextEntries);
 
-		await this.adapter.set(diff.set);
-		await this.adapter.remove(diff.remove);
+		try {
+			await this.adapter.set(diff.set);
+			await this.adapter.remove(diff.remove);
+
+			this.#stored  = nextEntries;
+			this.#config = next;
+		} catch (e) {
+			return {ok: false, error: e instanceof Error ? e.message : String(e)}
+		}
+
+		return { ok: true, value: undefined};
 	}
 }
