@@ -49,50 +49,48 @@ describe('ConfigStore', () => {
 		store = new ConfigStore(adapter);
 	});
 
-    describe('load', () => {
-        it('sets the config to defaults when there is nothing in storage', async () => {
-            await store.load();
-            expect(store.config).toBe(defaultConfig);
-            expect(store.status).toBe('ready');
-            expect(store.loadError).toBeUndefined();
-        })
+	describe('load', () => {
+		it('sets the config to defaults when there is nothing in storage', async () => {
+			await store.load();
+			expect(store.config).toBe(defaultConfig);
+			expect(store.status).toBe('ready');
+			expect(store.loadError).toBeUndefined();
+		});
 
-        it('sets the config to defaults when it loads an invalid config; furthermore, no write happens', async () => {
-            vi.spyOn(adapter, 'set');
-            vi.spyOn(adapter, 'remove');
+		it('sets the config to defaults when it loads an invalid config; furthermore, no write happens', async () => {
+			vi.spyOn(adapter, 'set');
+			vi.spyOn(adapter, 'remove');
 
-            adapter.storageEntries.set('meta', 'invalid');
-            await store.load();
-            expect(store.config).toBe(defaultConfig);
-            expect(store.status).toBe('ready');
-            expect(store.loadError).not.toBeUndefined();
+			adapter.storageEntries.set('meta', 'invalid');
+			await store.load();
+			expect(store.config).toBe(defaultConfig);
+			expect(store.status).toBe('ready');
+			expect(store.loadError).not.toBeUndefined();
 
-            expect(adapter.set).not.toHaveBeenCalled();
-            expect(adapter.remove).not.toHaveBeenCalled();
-        })
+			expect(adapter.set).not.toHaveBeenCalled();
+			expect(adapter.remove).not.toHaveBeenCalled();
+		});
 
 		it('sets the config to an existing config from storage', async () => {
 			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
 			await adapter.set(toStorageEntries(exampleConfig));
-  			await store.load();
+			await store.load();
 
 			expect(store.config).toEqual(exampleConfig);
-		})
+		});
 
-        it('status stays as loading while getAll is pending', async () => {
+		it('status stays as loading while getAll is pending', async () => {
 			store.status = 'loading';
-            let release!: (v: Record<string, unknown>) => void;
-  			vi.spyOn(adapter, 'getAll').mockReturnValue(new Promise((r) => (release = r)));
+			let release!: (v: Record<string, unknown>) => void;
+			vi.spyOn(adapter, 'getAll').mockReturnValue(new Promise((r) => (release = r)));
 
-			const loading = store.load();      // no await yet
+			const loading = store.load(); // no await yet
 			expect(store.status).toBe('loading');
 			release({});
 			await loading;
 			expect(store.status).toBe('ready');
-        })
-
-        
-    })
+		});
+	});
 
 	describe('addShortcut', () => {
 		it('returns ok: true when adding a new shortcut', async () => {
@@ -110,7 +108,6 @@ describe('ConfigStore', () => {
 		});
 
 		it('returns an inforative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
-
 			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
 			await adapter.set(toStorageEntries(exampleConfig));
 			await store.load();
@@ -118,8 +115,12 @@ describe('ConfigStore', () => {
 			vi.spyOn(adapter, 'set');
 
 			// id will be different but that doesn't matter for this test
-			const result = await store.addShortcut(exampleShortcutGh.name, exampleShortcutGh.url, exampleShortcutGh.category);
-			
+			const result = await store.addShortcut(
+				exampleShortcutGh.name,
+				exampleShortcutGh.url,
+				exampleShortcutGh.category
+			);
+
 			assert.isFalse(result.ok);
 			expect(result.error).toContain('shortcut names must be unique');
 			expect(adapter.set).not.toHaveBeenCalled();

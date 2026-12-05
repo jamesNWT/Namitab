@@ -7,58 +7,58 @@ import {
 	type Config,
 	diffStorageEntries,
 	toStorageEntries,
-    defaultConfig,
-    fromStorageEntries,
-    migrateConfig
+	defaultConfig,
+	fromStorageEntries,
+	migrateConfig
 } from '@namitab/core';
-
 
 /**
  * Class for accessing/mutating the Config and keeping it in sync with storage.
  */
 export class ConfigStore implements ConfigStoreLike {
 	private adapter: StorageAdapter;
-    #stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
-	#config: Config = defaultConfig;       // validated config data
+	#stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
+	#config: Config = defaultConfig; // validated config data
 
-    status: 'loading' | 'ready' = 'loading';
-    loadError?: string;
+	status: 'loading' | 'ready' = 'loading';
+	loadError?: string;
 
 	constructor(adapter: StorageAdapter) {
 		this.adapter = adapter;
 	}
 
-    get config(): Config {return this.#config;}
+	get config(): Config {
+		return this.#config;
+	}
 
 	/**
 	 * Calls adapter.getAll() and stores its result as state on this ConfigStore if possible.
 	 * - writes retrived storage entries to `this.#stored`
 	 * - calls migrateConfig() on the retrieved entries and stores the result as `this.config`
-	 * 
-	 * sets `this.loaderror` if something goes wrong. 
+	 *
+	 * sets `this.loaderror` if something goes wrong.
 	 */
-    async load() {
-        this.loadError = undefined;
+	async load() {
+		this.loadError = undefined;
 
-        try {
-            this.#stored = await this.adapter.getAll();
+		try {
+			this.#stored = await this.adapter.getAll();
 
-            if (Object.keys(this.#stored).length > 0) {
+			if (Object.keys(this.#stored).length > 0) {
 				const result = migrateConfig(fromStorageEntries(this.#stored));
-            
+
 				if (result.ok) {
 					this.#config = result.value;
 				} else {
 					this.loadError = result.error;
 				}
-            }
-			
-        } catch (e) {
-            this.loadError = e instanceof Error ? e.message : String(e);
-        } finally {
+			}
+		} catch (e) {
+			this.loadError = e instanceof Error ? e.message : String(e);
+		} finally {
 			this.status = 'ready';
 		}
-    }
+	}
 
 	/**
 	 * Adds a new shortcut to the config.
@@ -68,22 +68,27 @@ export class ConfigStore implements ConfigStoreLike {
 	 * @returns { Promise<Result<Shortcut>> } `Promise` containing `Result` containing the new `Shortcut`
 	 */
 	async addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
-		
-        const id = crypto.randomUUID();
+		const id = crypto.randomUUID();
 
-        const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
-		
-        if(!resultAdd.ok) { return resultAdd; }
+		const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
+
+		if (!resultAdd.ok) {
+			return resultAdd;
+		}
 
 		const resultPersist = await this.persist(resultAdd.value);
 
-		if (!resultPersist.ok) { return resultPersist; }
+		if (!resultPersist.ok) {
+			return resultPersist;
+		}
 
-		const newShortCut = this.#config.shortcuts.find(sc => sc.id === id);
+		const newShortCut = this.#config.shortcuts.find((sc) => sc.id === id);
 
-		if(newShortCut === undefined) { return { ok: false, error: 'shortcut added but not found in new config' }; }
+		if (newShortCut === undefined) {
+			return { ok: false, error: 'shortcut added but not found in new config' };
+		}
 
-		return { ok: true, value: newShortCut }; 
+		return { ok: true, value: newShortCut };
 	}
 
 	async removeShortcut(name: string): Promise<Result<void>> {
@@ -102,7 +107,7 @@ export class ConfigStore implements ConfigStoreLike {
 	 * - updates this.#stored
 	 * - updates this.#config
 	 * @param next the config to persist
-	 * @returns 
+	 * @returns
 	 */
 	private async persist(next: Config): Promise<Result<void>> {
 		const nextEntries = toStorageEntries(next);
@@ -112,14 +117,14 @@ export class ConfigStore implements ConfigStoreLike {
 			if (Object.keys(diff.set).length > 0) await this.adapter.set(diff.set);
 			if (Object.keys(diff.remove).length > 0) await this.adapter.remove(diff.remove);
 
-			// update state only after storage writes all succeed, so that stored doesn't ever 
+			// update state only after storage writes all succeed, so that stored doesn't ever
 			// hold something we don't know for sure is in storage.
-			this.#stored  = nextEntries;
+			this.#stored = nextEntries;
 			this.#config = next;
 		} catch (e) {
-			return {ok: false, error: e instanceof Error ? e.message : String(e)}
+			return { ok: false, error: e instanceof Error ? e.message : String(e) };
 		}
 
-		return { ok: true, value: undefined};
+		return { ok: true, value: undefined };
 	}
 }

@@ -121,11 +121,11 @@ Tab A: set() ──► setItem ──► emit() ──► Tab A's store updates 
 
 which is why we add the handleStorageEvent registered with the browser (not this.listeners).
 
-**Async command handlers**: Command handlers are changed from synchronous returning our Result type to asynchronous, so that rejected promises from the storage layer can be caught at ConfigStore in the web module and turned into an informative error message to the user. 
+**Async command handlers**: Command handlers are changed from synchronous returning our Result type to asynchronous, so that rejected promises from the storage layer can be caught at ConfigStore in the web module and turned into an informative error message to the user.
 
-To be clear, we use Result.ok = false within the stack to handle expected "unhappy path" scenarios, but any real unexpected failure from the StorageAdapter (eg: a failed write because the write quota was exceeded) gets caught at the app/web ConfigStore layer, so that the UI can be provided with a true failure message. Without async command handlers, the async modifications to browser storage are forced to return a ok: true Result in the synchronous handlers before the modification actually finishes, resulting in possible uncaught unexpected failures like write quota excesses. 
+To be clear, we use Result.ok = false within the stack to handle expected "unhappy path" scenarios, but any real unexpected failure from the StorageAdapter (eg: a failed write because the write quota was exceeded) gets caught at the app/web ConfigStore layer, so that the UI can be provided with a true failure message. Without async command handlers, the async modifications to browser storage are forced to return a ok: true Result in the synchronous handlers before the modification actually finishes, resulting in possible uncaught unexpected failures like write quota excesses.
 
-We let Command handlers return `Result<void> | Promise<Result<void>>` to allow truly synchronous commands to have synchronous implementations (when we await synchr0nous commands the result just passes through). 
+We let Command handlers return `Result<void> | Promise<Result<void>>` to allow truly synchronous commands to have synchronous implementations (when we await synchr0nous commands the result just passes through).
 
 ## Current goal:
 
