@@ -68,6 +68,16 @@ export class ConfigStore implements ConfigStoreLike {
 	 * @returns { Promise<Result<Shortcut>> } `Promise` containing `Result` containing the new `Shortcut`
 	 */
 	async addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
+		if (this.status === 'loading') {
+			return { ok: false, error: "config hasn't finished loading" };
+		}
+		if (this.loadError) {
+			return {
+				ok: false,
+				error: `refused to mutate storage because it failed to load: ${this.loadError}`
+			};
+		}
+
 		const id = crypto.randomUUID();
 
 		const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);

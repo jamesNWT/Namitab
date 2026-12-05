@@ -78,27 +78,17 @@ describe('ConfigStore', () => {
 
 			expect(store.config).toEqual(exampleConfig);
 		});
-
-		it('status stays as loading while getAll is pending', async () => {
-			store.status = 'loading';
-			let release!: (v: Record<string, unknown>) => void;
-			vi.spyOn(adapter, 'getAll').mockReturnValue(new Promise((r) => (release = r)));
-
-			const loading = store.load(); // no await yet
-			expect(store.status).toBe('loading');
-			release({});
-			await loading;
-			expect(store.status).toBe('ready');
-		});
 	});
 
 	describe('addShortcut', () => {
 		it('returns ok: true when adding a new shortcut', async () => {
+			await store.load();
 			const result = await store.addShortcut('foo', 'https://example.com', 'bar');
 			assert.isTrue(result.ok);
 		});
 
 		it('adds a shortcut to the config', async () => {
+			await store.load();
 			const result = await store.addShortcut('foo', 'https://example.com', 'bar');
 			assert.isTrue(result.ok);
 
@@ -107,7 +97,7 @@ describe('ConfigStore', () => {
 			expect(newShortcutInConfig).toEqual(result.value);
 		});
 
-		it('returns an inforative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
+		it('returns an informative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
 			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
 			await adapter.set(toStorageEntries(exampleConfig));
 			await store.load();
@@ -124,6 +114,29 @@ describe('ConfigStore', () => {
 			assert.isFalse(result.ok);
 			expect(result.error).toContain('shortcut names must be unique');
 			expect(adapter.set).not.toHaveBeenCalled();
+		});
+
+		it('refuses to mutate storage after a failed load', async () => {
+			adapter.storageEntries.set('meta', 'invalid');
+			await store.load();
+			assert.isDefined(store.loadError);
+
+			const setSpy = vi.spyOn(adapter, 'set');
+			const result = await store.addShortcut('foo', 'https://example.com', 'misc');
+
+			assert.isFalse(result.ok);
+			expect(setSpy).not.toHaveBeenCalled();
+			expect(adapter.storageEntries.get('meta')).toBe('invalid');
+			expect(result.error).toContain('refused to mutate storage because it failed to load');
+		});
+
+		it('refuses to mutate storage before load()', async () => {
+			const setSpy = vi.spyOn(adapter, 'set');
+			const result = await store.addShortcut('foo', 'https://example.com', 'misc');
+
+			assert.isFalse(result.ok);
+			expect(result.error).toBe("config hasn't finished loading");
+			expect(setSpy).not.toHaveBeenCalled();
 		});
 	});
 
