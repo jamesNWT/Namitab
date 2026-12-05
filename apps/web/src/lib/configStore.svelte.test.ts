@@ -1,4 +1,4 @@
-import { defaultConfig, toStorageEntries, type StorageAdapter } from '@namitab/core';
+import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
 
@@ -71,11 +71,12 @@ describe('ConfigStore', () => {
             expect(adapter.remove).not.toHaveBeenCalled();
         })
 
-		it('sets the config to an existing config', async () => {
-			await adapter.set(toStorageEntries({ ...defaultConfig, shortcuts: [exampleShortcutGh] }));
+		it('sets the config to an existing config from storage', async () => {
+			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
+			await adapter.set(toStorageEntries(exampleConfig));
   			await store.load();
 
-			expect(store.config.shortcuts).toBe([exampleShortcutGh]);
+			expect(store.config).toEqual(exampleConfig);
 		})
 
         it('status stays as loading while getAll is pending', async () => {
@@ -109,13 +110,12 @@ describe('ConfigStore', () => {
 		});
 
 		it('returns an inforative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
-			vi.spyOn(adapter, 'set');
-			
-			// this doesn't work because addShortcutTo compares against a config, not the storage entries...
-			adapter.storageEntries.set(`shortcut:${exampleShortcutGh.id}`, exampleShortcutGh);
 
-			// can't set the stores's config because its private. need to either mock addShortcutTo, which I don't know 
-			// how to do, or call addShortcut twice.
+			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
+			await adapter.set(toStorageEntries(exampleConfig));
+			await store.load();
+
+			vi.spyOn(adapter, 'set');
 
 			// id will be different but that doesn't matter for this test
 			const result = await store.addShortcut(exampleShortcutGh.name, exampleShortcutGh.url, exampleShortcutGh.category);
