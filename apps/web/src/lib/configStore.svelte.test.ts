@@ -1,8 +1,16 @@
-import { defaultConfig, type StorageAdapter } from '@namitab/core';
+import { defaultConfig, toStorageEntries, type StorageAdapter } from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
 
 type ChangeListener = (changed: Record<string, unknown>, removed: string[]) => void; // TODO: should this be exported as a type from core?
+
+const exampleShortcutGh = {
+	id: 'abc',
+	name: 'gh',
+	url: 'https://github.com',
+	category: 'dev',
+	order: 1
+};
 
 class FakeAdapter implements StorageAdapter {
 	storageEntries = new Map<string, unknown>();
@@ -49,7 +57,7 @@ describe('ConfigStore', () => {
             expect(store.loadError).toBeUndefined();
         })
 
-        it('sets the config to defaults when it loads an invalid config, and no write happens', async () => {
+        it('sets the config to defaults when it loads an invalid config; furthermore, no write happens', async () => {
             vi.spyOn(adapter, 'set');
             vi.spyOn(adapter, 'remove');
 
@@ -62,6 +70,13 @@ describe('ConfigStore', () => {
             expect(adapter.set).not.toHaveBeenCalled();
             expect(adapter.remove).not.toHaveBeenCalled();
         })
+
+		it('sets the config to an existing config', async () => {
+			await adapter.set(toStorageEntries({ ...defaultConfig, shortcuts: [exampleShortcutGh] }));
+  			await store.load();
+
+			expect(store.config.shortcuts).toBe([exampleShortcutGh]);
+		})
 
         it('status stays as loading while getAll is pending', async () => {
 			store.status = 'loading';
@@ -91,6 +106,23 @@ describe('ConfigStore', () => {
 			const newShortcutInConfig = store.config.shortcuts.find((sc) => sc.name == 'foo');
 			assert.isDefined(newShortcutInConfig);
 			expect(newShortcutInConfig).toEqual(result.value);
+		});
+
+		it('returns an inforative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
+			vi.spyOn(adapter, 'set');
+			
+			// this doesn't work because addShortcutTo compares against a config, not the storage entries...
+			adapter.storageEntries.set(`shortcut:${exampleShortcutGh.id}`, exampleShortcutGh);
+
+			// can't set the stores's config because its private. need to either mock addShortcutTo, which I don't know 
+			// how to do, or call addShortcut twice.
+
+			// id will be different but that doesn't matter for this test
+			const result = await store.addShortcut(exampleShortcutGh.name, exampleShortcutGh.url, exampleShortcutGh.category);
+			
+			assert.isFalse(result.ok);
+			expect(result.error).toContain('shortcut names must be unique');
+			expect(adapter.set).not.toHaveBeenCalled();
 		});
 	});
 

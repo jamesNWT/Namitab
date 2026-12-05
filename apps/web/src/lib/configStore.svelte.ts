@@ -12,6 +12,10 @@ import {
     migrateConfig
 } from '@namitab/core';
 
+
+/**
+ * Class for accessing/mutating the Config and keeping it in sync with storage.
+ */
 export class ConfigStore implements ConfigStoreLike {
 	private adapter: StorageAdapter;
     #stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
@@ -26,6 +30,13 @@ export class ConfigStore implements ConfigStoreLike {
 
     get config(): Config {return this.#config;}
 
+	/**
+	 * Calls adapter.getAll() and stores its result as state on this ConfigStore if possible.
+	 * - writes retrived storage entries to `this.#stored`
+	 * - calls migrateConfig() on the retrieved entries and stores the result as `this.config`
+	 * 
+	 * sets `this.loaderror` if something goes wrong. 
+	 */
     async load() {
         this.loadError = undefined;
 
@@ -49,6 +60,13 @@ export class ConfigStore implements ConfigStoreLike {
 		}
     }
 
+	/**
+	 * Adds a new shortcut to the config.
+	 * @param name shortcut's display name
+	 * @param url shortcut's url
+	 * @param category shortcut's category
+	 * @returns { Promise<Result<Shortcut>> } `Promise` containing `Result` containing the new `Shortcut`
+	 */
 	async addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
 		
         const id = crypto.randomUUID();
@@ -76,15 +94,26 @@ export class ConfigStore implements ConfigStoreLike {
 		return { id: 'foo', name: 'bar', url: 'https://example.com', category: 'misc', order: 1 };
 	}
 
-	// write next and make it current, or do nothing and return ok: false
+	/**
+	 * Write a new config to storage and then update state. If any storage mutation fails, storage
+	 * could be only partially written, and we don't update our state.
+	 * - calls adapter.set and adapter.remove to update the config in storage
+	 * if that succeeds:
+	 * - updates this.#stored
+	 * - updates this.#config
+	 * @param next the config to persist
+	 * @returns 
+	 */
 	private async persist(next: Config): Promise<Result<void>> {
 		const nextEntries = toStorageEntries(next);
 		const diff = diffStorageEntries(this.#stored, nextEntries);
 
 		try {
-			await this.adapter.set(diff.set);
-			await this.adapter.remove(diff.remove);
+			if (Object.keys(diff.set).length > 0) await this.adapter.set(diff.set);
+			if (Object.keys(diff.remove).length > 0) await this.adapter.remove(diff.remove);
 
+			// update state only after storage writes all succeed, so that stored doesn't ever 
+			// hold something we don't know for sure is in storage.
 			this.#stored  = nextEntries;
 			this.#config = next;
 		} catch (e) {
