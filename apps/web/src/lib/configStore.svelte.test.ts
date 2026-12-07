@@ -111,10 +111,10 @@ describe('ConfigStore', () => {
 			await mutationPromise;
 
 			expect(store.config.shortcuts).toHaveLength(2);
-			expect(store.config.shortcuts.map((sc) => sc.name)).toBe(['gh', 'foo']);
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['gh', 'foo']);
 		});
 
-		it('does not cause a guard to pass while a reload is pending', async () => {
+		it('a reload causes a mutation to wait', async () => {
 			await store.load();
 			adapter.storageEntries.set('meta', 'invalid');
 			const { promise, resolve } = Promise.withResolvers<void>();

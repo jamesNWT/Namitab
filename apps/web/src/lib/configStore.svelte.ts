@@ -20,8 +20,10 @@ export class ConfigStore implements ConfigStoreLike {
 	#stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
 	#config: Config = defaultConfig; // validated config data
 
-	status: 'loading' | 'ready' = 'loading';
-	loadError?: string;
+	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations
+												  // are forced to happen sequentially.
+	#status: 'loading' | 'ready' = 'loading';
+	#loadError?: string;
 
 	constructor(adapter: StorageAdapter) {
 		this.adapter = adapter;
@@ -29,6 +31,26 @@ export class ConfigStore implements ConfigStoreLike {
 
 	get config(): Config {
 		return this.#config;
+	}
+
+	get status(): string {
+		return this.#status;
+	}
+
+	get loadError(): string | undefined {
+		return this.#loadError;
+	}
+
+	/**
+	 * Adds an asynchronous operation to `this.#queue` for serial execution, and allows rejections
+	 * to pass through the queue without interupting later operations. 
+	 * @param op the asynchronous operation to chain
+	 * @returns 
+	 */
+	#serialize<T>(op: () => Promise<T>): Promise<T> {
+		const run = this.#queue.then(op);
+		this.#queue = run.catch(() => {});
+		return run;
 	}
 
 	/**
@@ -39,7 +61,11 @@ export class ConfigStore implements ConfigStoreLike {
 	 * sets `this.loaderror` if something goes wrong.
 	 */
 	async load() {
-		this.loadError = undefined;
+		return this.#serialize(() => this.#load());
+	}
+
+	async #load() {
+		this.#loadError = undefined;
 
 		try {
 			this.#stored = await this.adapter.getAll();
@@ -50,13 +76,13 @@ export class ConfigStore implements ConfigStoreLike {
 				if (result.ok) {
 					this.#config = result.value;
 				} else {
-					this.loadError = result.error;
+					this.#loadError = result.error;
 				}
 			}
 		} catch (e) {
-			this.loadError = e instanceof Error ? e.message : String(e);
+			this.#loadError = e instanceof Error ? e.message : String(e);
 		} finally {
-			this.status = 'ready';
+			this.#status = 'ready';
 		}
 	}
 
@@ -68,13 +94,17 @@ export class ConfigStore implements ConfigStoreLike {
 	 * @returns { Promise<Result<Shortcut>> } `Promise` containing `Result` containing the new `Shortcut`
 	 */
 	async addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
-		if (this.status === 'loading') {
+		return this.#serialize(() => this.#addShortcut(name, url, category));
+	}
+
+	async #addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
+		if (this.#status === 'loading') {
 			return { ok: false, error: "config hasn't finished loading" };
 		}
-		if (this.loadError) {
+		if (this.#loadError) {
 			return {
 				ok: false,
-				error: `refused to mutate storage because it failed to load: ${this.loadError}`
+				error: `refused to mutate storage because it failed to load: ${this.#loadError}`
 			};
 		}
 
@@ -125,7 +155,7 @@ export class ConfigStore implements ConfigStoreLike {
 
 		try {
 			if (Object.keys(diff.set).length > 0) await this.adapter.set(diff.set);
-			if (Object.keys(diff.remove).length > 0) await this.adapter.remove(diff.remove);
+			if (diff.remove.length > 0) await this.adapter.remove(diff.remove);
 
 			// update state only after storage writes all succeed, so that stored doesn't ever
 			// hold something we don't know for sure is in storage.
