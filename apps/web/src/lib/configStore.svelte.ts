@@ -16,18 +16,25 @@ import {
  * Class for accessing/mutating the Config and keeping it in sync with storage.
  */
 export class ConfigStore implements ConfigStoreLike {
-	private adapter: StorageAdapter;
+	#adapter: StorageAdapter;
 	#stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
 	#config: Config = defaultConfig; // validated config data
 
 	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations
 												  // are forced to happen sequentially.
+	// #unsubscribe: () => void;
 	#status: 'loading' | 'ready' = 'loading';
 	#loadError?: string;
 
 	constructor(adapter: StorageAdapter) {
-		this.adapter = adapter;
+		this.#adapter = adapter;
+		// this.#unsubscribe = this.#adapter.onChange(() => { this.load(); })
+		this.#adapter.onChange(() => { this.load(); })
 	}
+
+	// destroy() {
+	// 	this.#unsubscribe();
+	// }
 
 	get config(): Config {
 		return this.#config;
@@ -65,23 +72,31 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #load() {
-		this.#loadError = undefined;
 
+		let nextError: string | undefined = undefined;
+		let nextEntries: Record<string, unknown> = {};
+		let nextConfig: Config = defaultConfig;
 		try {
-			this.#stored = await this.adapter.getAll();
+			nextEntries = await this.#adapter.getAll();
 
-			if (Object.keys(this.#stored).length > 0) {
-				const result = migrateConfig(fromStorageEntries(this.#stored));
+			if (Object.keys(nextEntries).length > 0) {
+				const result = migrateConfig(fromStorageEntries(nextEntries));
 
 				if (result.ok) {
-					this.#config = result.value;
+					nextConfig = result.value;
 				} else {
-					this.#loadError = result.error;
+					nextError = result.error;
 				}
+			} else {
+				nextEntries = toStorageEntries(defaultConfig);
 			}
 		} catch (e) {
-			this.#loadError = e instanceof Error ? e.message : String(e);
+			nextError = e instanceof Error ? e.message : String(e);
+			nextEntries = toStorageEntries(defaultConfig);
 		} finally {
+			this.#stored = nextEntries;
+			this.#config = nextConfig;
+			this.#loadError = nextError;
 			this.#status = 'ready';
 		}
 	}
@@ -154,8 +169,8 @@ export class ConfigStore implements ConfigStoreLike {
 		const diff = diffStorageEntries(this.#stored, nextEntries);
 
 		try {
-			if (Object.keys(diff.set).length > 0) await this.adapter.set(diff.set);
-			if (diff.remove.length > 0) await this.adapter.remove(diff.remove);
+			if (Object.keys(diff.set).length > 0) await this.#adapter.set(diff.set);
+			if (diff.remove.length > 0) await this.#adapter.remove(diff.remove);
 
 			// update state only after storage writes all succeed, so that stored doesn't ever
 			// hold something we don't know for sure is in storage.

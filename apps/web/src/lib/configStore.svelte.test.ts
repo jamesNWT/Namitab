@@ -38,6 +38,12 @@ class FakeAdapter implements StorageAdapter {
 		this.listeners.add(cb);
 		return () => this.listeners.delete(cb);
 	}
+
+	simulateExternalChange(changed: Record<string, unknown>, removed: string[]) {
+		for(const [k, v] of Object.entries(changed)) this.storageEntries.set(k, v);
+		for(const r of removed) this.storageEntries.delete(r);
+		for(const cb of this.listeners) cb(changed, removed);
+	}
 }
 
 function seed(config: Config, adapter: FakeAdapter) {
@@ -46,7 +52,6 @@ function seed(config: Config, adapter: FakeAdapter) {
 		adapter.storageEntries.set(k, entries[k]);
 	});
 }
-// const mockListeners = new Set([vi.fn()]);
 
 describe('ConfigStore', () => {
 	let adapter: FakeAdapter;
@@ -55,6 +60,13 @@ describe('ConfigStore', () => {
 	beforeEach(() => {
 		adapter = new FakeAdapter();
 		store = new ConfigStore(adapter);
+	});
+
+	it('updates its state if the store was updated from an external source, such as a different tab', async () => {
+		seed(defaultConfig, adapter);
+		await store.load();
+		adapter.simulateExternalChange({ [`shortcut:${exampleShortcutGh.id}`]: exampleShortcutGh }, []);
+		await vi.waitFor(() => expect(store.config.shortcuts).toContainEqual(exampleShortcutGh));
 	});
 
 	describe('load', () => {
