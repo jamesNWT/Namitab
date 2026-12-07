@@ -113,6 +113,32 @@ describe('ConfigStore', () => {
 			expect(store.config.shortcuts).toHaveLength(2);
 			expect(store.config.shortcuts.map((sc) => sc.name)).toBe(['gh', 'foo']);
 		});
+
+		it('does not cause a guard to pass while a reload is pending', async () => {
+			await store.load();
+			adapter.storageEntries.set('meta', 'invalid');
+			const { promise, resolve } = Promise.withResolvers<void>();
+
+			vi.spyOn(adapter, 'set');
+			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
+				await promise;
+				return Object.fromEntries(adapter.storageEntries);
+			});
+
+			// the reload
+			const loadPromise = store.load();
+
+			// a mutation while the reload is pending
+			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
+
+			resolve();
+
+			await loadPromise;
+			const mutationResult = await mutationPromise;
+			assert.isFalse(mutationResult.ok);
+			expect(adapter.set).not.toHaveBeenCalled();
+			expect(adapter.storageEntries.get('meta')).toBe('invalid');
+		});
 	});
 
 	describe('addShortcut', () => {
@@ -193,7 +219,7 @@ describe('ConfigStore', () => {
 			expect(resultB.ok).toBe(true);
 
 			expect(store.config.shortcuts).toHaveLength(2);
-			expect(store.config.shortcuts.map((sc) => sc.name)).toBe(['a', 'b']);
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['a', 'b']);
 		});
 
 		it('waits for a pending reload before attempting its write', async () => {
