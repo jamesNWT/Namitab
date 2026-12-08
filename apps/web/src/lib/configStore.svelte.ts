@@ -67,7 +67,7 @@ export class ConfigStore implements ConfigStoreLike {
 	 * - writes retrived storage entries to `this.#stored`
 	 * - calls migrateConfig() on the retrieved entries and stores the result as `this.config`
 	 *
-	 * sets `this.loaderror` if something goes wrong.
+	 * sets `this.#loaderror` if something goes wrong.
 	 */
 	async load() {
 		return this.#serialize(() => this.#load());
@@ -94,7 +94,7 @@ export class ConfigStore implements ConfigStoreLike {
 		} catch (e) {
 			return {
 				stored: {},
-				config: defaultConfig,
+				config: this.#config,
 				error: e instanceof Error ? e.message : String(e)
 			};
 		}
@@ -106,7 +106,7 @@ export class ConfigStore implements ConfigStoreLike {
 
 		return result.ok
 			? { stored: entries, config: result.value }
-			: { stored: entries, config: defaultConfig, error: result.error };
+			: { stored: entries, config: this.#config, error: result.error };
 	}
 
 	/**

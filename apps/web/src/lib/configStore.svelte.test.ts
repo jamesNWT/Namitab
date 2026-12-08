@@ -1,6 +1,7 @@
 import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
+import type { Adapter } from '@sveltejs/kit';
 
 type ChangeListener = (changed: Record<string, unknown>, removed: string[]) => void; // TODO: should this be exported as a type from core?
 
@@ -93,23 +94,23 @@ describe('ConfigStore', () => {
 			expect(store.loadError).toBeUndefined();
 		});
 
-		it('sets the config to defaults when it loads an invalid config; furthermore, no write happens', async () => {
-			vi.spyOn(adapter, 'set');
-			vi.spyOn(adapter, 'remove');
+		describe('when it errors', () => {
+			describe(
+				'because an invalid config was retrieved',
+				errorInLoadTests(
+					() => { adapter.storageEntries.set('meta', 'invalid'); }
+				)
+			);
 
-			adapter.storageEntries.set('meta', 'invalid');
-			await store.load();
-			expect(store.config).toBe(defaultConfig);
-			expect(store.status).toBe('ready');
-			expect(store.loadError).not.toBeUndefined();
-
-			expect(adapter.set).not.toHaveBeenCalled();
-			expect(adapter.remove).not.toHaveBeenCalled();
+			describe(
+				'because the read from storage itself failed', 
+				errorInLoadTests(
+					() => { vi.spyOn(adapter, 'getAll').mockRejectedValueOnce(undefined); }
+				)
+			)
 		});
 
 		it('sets the config to an existing config from storage', async () => {
-			const exampleConfig: Config = { ...defaultConfig, shortcuts: [exampleShortcutGh] };
-			// await adapter.set(toStorageEntries(exampleConfig));
 			seed(exampleConfig, adapter);
 			await store.load();
 
@@ -280,3 +281,53 @@ describe('ConfigStore', () => {
 
 	// describe('findShortcutByName', () => {});
 });
+
+function errorInLoadTests(failPath: () => void): SuiteFactory {
+	function assertPostLoadState(store: ConfigStore) {
+		expect(store.status).toBe('ready');
+		expect(store.loadError).not.toBeNull();
+	}
+
+	return () => {
+		let adapter: FakeAdapter;
+		let store: ConfigStore;
+
+		beforeEach(() => {
+			adapter = new FakeAdapter();
+			store = new ConfigStore(adapter);
+		});
+
+		it('never writes', async () => {
+			vi.spyOn(adapter, 'set');
+			vi.spyOn(adapter, 'remove');
+			failPath();
+			
+			await store.load();
+
+			expect(adapter.set).not.toHaveBeenCalled();
+			expect(adapter.remove).not.toHaveBeenCalled();
+
+			assertPostLoadState(store);
+		});
+
+		it('sets the config to defaults on first load', async () => {
+			failPath();
+			await store.load();
+			expect(store.config).toEqual(defaultConfig);
+
+			assertPostLoadState(store);
+		});
+
+		it('sets the config to the last valid config if it had one', async () => {
+			seed(exampleConfig, adapter);
+			await store.load();
+
+			failPath();
+			await store.load();
+
+			expect(store.config).toEqual(exampleConfig);
+
+			assertPostLoadState(store);
+		});
+	}
+}
