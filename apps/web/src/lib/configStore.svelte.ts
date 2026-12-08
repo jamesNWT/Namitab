@@ -74,32 +74,39 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #load() {
-		let nextError: string | undefined = undefined;
-		let nextEntries: Record<string, unknown> = {};
-		let nextConfig: Config = defaultConfig;
+		const next = await this.#read();
+
+		this.#stored = next.stored;
+		this.#config = next.config;
+		this.#loadError = next.error;
+		this.#status = 'ready';
+	}
+
+	async #read(): Promise<{
+		stored: Record<string, unknown>;
+		config: Config;
+		error?: string;
+	}> {
+		let entries: Record<string, unknown>;
+
 		try {
-			nextEntries = await this.#adapter.getAll();
-
-			if (Object.keys(nextEntries).length > 0) {
-				const result = migrateConfig(fromStorageEntries(nextEntries));
-
-				if (result.ok) {
-					nextConfig = result.value;
-				} else {
-					nextError = result.error;
-				}
-			} else {
-				nextEntries = toStorageEntries(defaultConfig);
-			}
+			entries = await this.#adapter.getAll();
 		} catch (e) {
-			nextError = e instanceof Error ? e.message : String(e);
-			nextEntries = toStorageEntries(defaultConfig);
-		} finally {
-			this.#stored = nextEntries;
-			this.#config = nextConfig;
-			this.#loadError = nextError;
-			this.#status = 'ready';
+			return {
+				stored: {},
+				config: defaultConfig,
+				error: e instanceof Error ? e.message : String(e)
+			};
 		}
+
+		if (Object.keys(entries).length === 0) {
+			return { stored: entries, config: defaultConfig };
+		}
+		const result = migrateConfig(fromStorageEntries(entries));
+
+		return result.ok
+			? { stored: entries, config: result.value }
+			: { stored: entries, config: defaultConfig, error: result.error };
 	}
 
 	/**

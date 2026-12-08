@@ -69,6 +69,15 @@ describe('ConfigStore', () => {
 		await vi.waitFor(() => expect(store.config.shortcuts).toContainEqual(exampleShortcutGh));
 	});
 
+	it('mutating after empty storage loads does not fail', async () => {
+		await store.load();
+		const result = await store.addShortcut('foo', 'https://exaple.com', 'misc');
+		assert.isTrue(result.ok);
+
+		await store.load();
+		expect(store.loadError).not.toBeDefined();
+	});
+
 	describe('destroy', () => {
 		it('removes its listener from the adapter', async () => {
 			store.destroy();
