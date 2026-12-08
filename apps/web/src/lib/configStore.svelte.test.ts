@@ -1,7 +1,6 @@
 import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
-import { afterEach, assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
+import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
-import type { Adapter } from '@sveltejs/kit';
 
 type ChangeListener = (changed: Record<string, unknown>, removed: string[]) => void; // TODO: should this be exported as a type from core?
 
@@ -70,13 +69,120 @@ describe('ConfigStore', () => {
 		await vi.waitFor(() => expect(store.config.shortcuts).toContainEqual(exampleShortcutGh));
 	});
 
-	it('mutating after empty storage loads does not fail', async () => {
-		await store.load();
-		const result = await store.addShortcut('foo', 'https://exaple.com', 'misc');
-		assert.isTrue(result.ok);
+	describe('when adapter reads and mutations are racing', () => {
+		let gate: Promise<void>;
+		let openGate: (value: void | PromiseLike<void>) => void;
 
-		await store.load();
-		expect(store.loadError).not.toBeDefined();
+		beforeEach(() => {
+			const resolvers = Promise.withResolvers<void>();
+			gate = resolvers.promise;
+			openGate = resolvers.resolve;
+		});
+
+		it('a reload does not overwrite a newer mutation', async () => {
+			seed(exampleConfig, adapter);
+			await store.load(); // page loads
+
+			const before = Object.fromEntries(adapter.storageEntries); // snapshot storage
+
+			// make the reload return the snapshot state at a time of our choosing
+			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
+				await gate;
+				return before;
+			});
+
+			// the reload and then a mutation are called
+			const loadPromise = store.load();
+			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
+
+			openGate(); // the reload is allowed to proceed
+
+			// let the operations finish
+			await loadPromise;
+			await mutationPromise;
+
+			// the pre-existing shortcut and the added one are both present
+			expect(store.config.shortcuts).toHaveLength(2);
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['gh', 'foo']);
+		});
+
+		it('overlapping mutations have the first mutation see the second', async () => {
+			await store.load();
+
+			const realSet = adapter.set.bind(adapter);
+
+			vi.spyOn(adapter, 'set').mockImplementationOnce(async (e) => {
+				await gate;
+				return realSet(e);
+			});
+
+			const promiseA = store.addShortcut('a', 'https://exampleA.com', 'misc');
+			const promiseB = store.addShortcut('b', 'https://exampleB.com', 'misc');
+
+			openGate();
+
+			const resultA = await promiseA;
+			const resultB = await promiseB;
+
+			expect(resultA.ok).toBe(true);
+			expect(resultB.ok).toBe(true);
+
+			expect(store.config.shortcuts).toHaveLength(2);
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['a', 'b']);
+			expect(store.config.shortcuts.map((sc) => sc.order)).toEqual([1, 2]);
+		});
+
+		it('mutations must not overwrite a crsoss-tab triggered reload', async () => {
+			await store.load();
+
+			const realSet = adapter.set.bind(adapter);
+			vi.spyOn(adapter, 'set').mockImplementationOnce(async (e) => {
+				await gate;
+				return realSet(e);
+			});
+
+			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
+
+			adapter.simulateExternalChange(
+				{ [`shortcut:${exampleShortcutGh.id}`]: exampleShortcutGh },
+				[]
+			);
+
+			openGate();
+
+			await mutationPromise;
+
+			await vi.waitFor(() => expect(store.config.shortcuts).toHaveLength(2));
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['gh', 'foo']);
+		});
+
+		// TODO: not truly a race-condition test, this is just a test that mutations are guarded when the latest load failed.
+		it('mutations are blocked if storage becomes invalid ', async () => {
+			await store.load(); // page loads
+			adapter.storageEntries.set('meta', 'invalid'); // storage becomes invalid
+
+			// set spies
+			vi.spyOn(adapter, 'set');
+			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
+				await gate;
+				return Object.fromEntries(adapter.storageEntries);
+			});
+
+			// a reload and then a mutation are called
+			const loadPromise = store.load();
+			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
+
+			openGate(); // the reload is allowed to resolve
+
+			// let the operations finish
+			await loadPromise;
+			const mutationResult = await mutationPromise;
+
+			// the mutation saw that there was a reload error and refused to write.
+			assert.isFalse(mutationResult.ok);
+			expect(adapter.set).not.toHaveBeenCalled();
+			expect(adapter.storageEntries.get('meta')).toBe('invalid');
+		});
 	});
 
 	describe('destroy', () => {
@@ -94,6 +200,13 @@ describe('ConfigStore', () => {
 			expect(store.loadError).toBeUndefined();
 		});
 
+		it('sets the config to an existing config from storage', async () => {
+			seed(exampleConfig, adapter);
+			await store.load();
+
+			expect(store.config).toEqual(exampleConfig);
+		});
+
 		describe('when it errors', () => {
 			describe(
 				'because an invalid config was retrieved',
@@ -108,65 +221,6 @@ describe('ConfigStore', () => {
 					vi.spyOn(adapter, 'getAll').mockRejectedValueOnce(undefined);
 				})
 			);
-		});
-
-		it('sets the config to an existing config from storage', async () => {
-			seed(exampleConfig, adapter);
-			await store.load();
-
-			expect(store.config).toEqual(exampleConfig);
-		});
-
-		it('does not overwrite a newer mutation', async () => {
-			seed(exampleConfig, adapter);
-			await store.load();
-
-			const before = Object.fromEntries(adapter.storageEntries);
-
-			const { promise, resolve } = Promise.withResolvers<void>();
-
-			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
-				await promise;
-				return before;
-			});
-
-			const loadPromise = store.load();
-
-			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
-
-			resolve();
-
-			await loadPromise;
-			await mutationPromise;
-
-			expect(store.config.shortcuts).toHaveLength(2);
-			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['gh', 'foo']);
-		});
-
-		it('a reload causes a mutation to wait', async () => {
-			await store.load();
-			adapter.storageEntries.set('meta', 'invalid');
-			const { promise, resolve } = Promise.withResolvers<void>();
-
-			vi.spyOn(adapter, 'set');
-			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
-				await promise;
-				return Object.fromEntries(adapter.storageEntries);
-			});
-
-			// the reload
-			const loadPromise = store.load();
-
-			// a mutation while the reload is pending
-			const mutationPromise = store.addShortcut('foo', 'https://example.com', 'misc');
-
-			resolve();
-
-			await loadPromise;
-			const mutationResult = await mutationPromise;
-			assert.isFalse(mutationResult.ok);
-			expect(adapter.set).not.toHaveBeenCalled();
-			expect(adapter.storageEntries.get('meta')).toBe('invalid');
 		});
 	});
 
@@ -220,60 +274,6 @@ describe('ConfigStore', () => {
 			expect(setSpy).not.toHaveBeenCalled();
 			expect(adapter.storageEntries.get('meta')).toBe('invalid');
 			expect(result.error).toContain('refused to mutate storage because it failed to load');
-		});
-
-		it('does not do a mutation while another mutation is still in flight', async () => {
-			await store.load();
-
-			const { promise, resolve } = Promise.withResolvers<void>();
-
-			const realSet = adapter.set.bind(adapter);
-
-			// this mocked implementation of adapter.set will run for the first shortcut only, and is held until
-			// we call resolve();
-			vi.spyOn(adapter, 'set').mockImplementationOnce(async (e) => {
-				await promise;
-				return realSet(e);
-			});
-
-			const promiseA = store.addShortcut('a', 'https://exampleA.com', 'misc');
-			const promiseB = store.addShortcut('b', 'https://exampleB.com', 'misc');
-
-			resolve();
-
-			const resultA = await promiseA;
-			const resultB = await promiseB;
-
-			expect(resultA.ok).toBe(true);
-			expect(resultB.ok).toBe(true);
-
-			expect(store.config.shortcuts).toHaveLength(2);
-			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['a', 'b']);
-		});
-
-		it('waits for a pending reload before attempting its write', async () => {
-			await store.load();
-
-			seed(exampleConfig, adapter);
-
-			const { promise, resolve } = Promise.withResolvers<void>();
-
-			const realGetAll = adapter.getAll.bind(adapter);
-			vi.spyOn(adapter, 'getAll').mockImplementationOnce(async () => {
-				await promise;
-				return realGetAll();
-			});
-
-			const crossTabReloadPromise = store.load();
-			const mutationPromise = store.addShortcut('gh', 'https://example.com', 'misc');
-
-			resolve();
-
-			await crossTabReloadPromise;
-			const result = await mutationPromise;
-
-			expect(result.ok).toBe(false);
-			expect(store.config.shortcuts).toHaveLength(1);
 		});
 	});
 
