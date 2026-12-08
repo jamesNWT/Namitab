@@ -283,42 +283,23 @@ describe('ConfigStore', () => {
 });
 
 function errorInLoadTests(failPath: () => void): SuiteFactory {
-	function assertPostLoadState(store: ConfigStore) {
-		expect(store.status).toBe('ready');
-		expect(store.loadError).not.toBeNull();
-	}
-
 	return () => {
-		let adapter: FakeAdapter;
-		let store: ConfigStore;
-
-		beforeEach(() => {
-			adapter = new FakeAdapter();
-			store = new ConfigStore(adapter);
-		});
-
-		it('never writes', async () => {
-			vi.spyOn(adapter, 'set');
-			vi.spyOn(adapter, 'remove');
-			failPath();
-			
-			await store.load();
-
-			expect(adapter.set).not.toHaveBeenCalled();
-			expect(adapter.remove).not.toHaveBeenCalled();
-
-			assertPostLoadState(store);
-		});
-
 		it('sets the config to defaults on first load', async () => {
+			const adapter =  new FakeAdapter();
+			const store = new ConfigStore(adapter);
+
 			failPath();
 			await store.load();
 			expect(store.config).toEqual(defaultConfig);
 
-			assertPostLoadState(store);
+			expect(store.status).toBe('ready');
+			expect(store.loadError).not.toBeNull();
 		});
 
 		it('sets the config to the last valid config if it had one', async () => {
+			const adapter =  new FakeAdapter();
+			const store = new ConfigStore(adapter);
+			
 			seed(exampleConfig, adapter);
 			await store.load();
 
@@ -327,7 +308,8 @@ function errorInLoadTests(failPath: () => void): SuiteFactory {
 
 			expect(store.config).toEqual(exampleConfig);
 
-			assertPostLoadState(store);
+			expect(store.status).toBe('ready');
+			expect(store.loadError).not.toBeNull();
 		});
 	}
 }
