@@ -21,14 +21,16 @@ export class ConfigStore implements ConfigStoreLike {
 	#config: Config = defaultConfig; // validated config data
 
 	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations
-												  // are forced to happen sequentially.
+	// are forced to happen sequentially.
 	#unsubscribe: () => void;
 	#status: 'loading' | 'ready' = 'loading';
 	#loadError?: string;
 
 	constructor(adapter: StorageAdapter) {
 		this.#adapter = adapter;
-		this.#unsubscribe = this.#adapter.onChange(() => { this.load(); })
+		this.#unsubscribe = this.#adapter.onChange(() => {
+			this.load();
+		});
 		// this.#adapter.onChange(() => { this.load(); })
 	}
 
@@ -50,9 +52,9 @@ export class ConfigStore implements ConfigStoreLike {
 
 	/**
 	 * Adds an asynchronous operation to `this.#queue` for serial execution, and allows rejections
-	 * to pass through the queue without interupting later operations. 
+	 * to pass through the queue without interupting later operations.
 	 * @param op the asynchronous operation to chain
-	 * @returns 
+	 * @returns
 	 */
 	#serialize<T>(op: () => Promise<T>): Promise<T> {
 		const run = this.#queue.then(op);
@@ -72,7 +74,6 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #load() {
-
 		let nextError: string | undefined = undefined;
 		let nextEntries: Record<string, unknown> = {};
 		let nextConfig: Config = defaultConfig;

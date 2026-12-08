@@ -40,9 +40,9 @@ class FakeAdapter implements StorageAdapter {
 	}
 
 	simulateExternalChange(changed: Record<string, unknown>, removed: string[]) {
-		for(const [k, v] of Object.entries(changed)) this.storageEntries.set(k, v);
-		for(const r of removed) this.storageEntries.delete(r);
-		for(const cb of this.listeners) cb(changed, removed);
+		for (const [k, v] of Object.entries(changed)) this.storageEntries.set(k, v);
+		for (const r of removed) this.storageEntries.delete(r);
+		for (const cb of this.listeners) cb(changed, removed);
 	}
 }
 
@@ -74,9 +74,7 @@ describe('ConfigStore', () => {
 			store.destroy();
 			expect(adapter.listeners).toHaveLength(0);
 		});
-	})
-
-	
+	});
 
 	describe('load', () => {
 		it('sets the config to defaults when there is nothing in storage', async () => {
