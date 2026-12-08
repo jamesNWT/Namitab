@@ -22,19 +22,19 @@ export class ConfigStore implements ConfigStoreLike {
 
 	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations
 												  // are forced to happen sequentially.
-	// #unsubscribe: () => void;
+	#unsubscribe: () => void;
 	#status: 'loading' | 'ready' = 'loading';
 	#loadError?: string;
 
 	constructor(adapter: StorageAdapter) {
 		this.#adapter = adapter;
-		// this.#unsubscribe = this.#adapter.onChange(() => { this.load(); })
-		this.#adapter.onChange(() => { this.load(); })
+		this.#unsubscribe = this.#adapter.onChange(() => { this.load(); })
+		// this.#adapter.onChange(() => { this.load(); })
 	}
 
-	// destroy() {
-	// 	this.#unsubscribe();
-	// }
+	destroy() {
+		this.#unsubscribe();
+	}
 
 	get config(): Config {
 		return this.#config;

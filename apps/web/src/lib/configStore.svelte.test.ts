@@ -69,6 +69,15 @@ describe('ConfigStore', () => {
 		await vi.waitFor(() => expect(store.config.shortcuts).toContainEqual(exampleShortcutGh));
 	});
 
+	describe('destroy', () => {
+		it('removes its listener from the adapter', async () => {
+			store.destroy();
+			expect(adapter.listeners).toHaveLength(0);
+		});
+	})
+
+	
+
 	describe('load', () => {
 		it('sets the config to defaults when there is nothing in storage', async () => {
 			await store.load();
