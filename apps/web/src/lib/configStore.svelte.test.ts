@@ -97,17 +97,17 @@ describe('ConfigStore', () => {
 		describe('when it errors', () => {
 			describe(
 				'because an invalid config was retrieved',
-				errorInLoadTests(
-					() => { adapter.storageEntries.set('meta', 'invalid'); }
-				)
+				errorInLoadTests(() => {
+					adapter.storageEntries.set('meta', 'invalid');
+				})
 			);
 
 			describe(
-				'because the read from storage itself failed', 
-				errorInLoadTests(
-					() => { vi.spyOn(adapter, 'getAll').mockRejectedValueOnce(undefined); }
-				)
-			)
+				'because the read from storage itself failed',
+				errorInLoadTests(() => {
+					vi.spyOn(adapter, 'getAll').mockRejectedValueOnce(undefined);
+				})
+			);
 		});
 
 		it('sets the config to an existing config from storage', async () => {
@@ -285,7 +285,7 @@ describe('ConfigStore', () => {
 function errorInLoadTests(failPath: () => void): SuiteFactory {
 	return () => {
 		it('sets the config to defaults on first load', async () => {
-			const adapter =  new FakeAdapter();
+			const adapter = new FakeAdapter();
 			const store = new ConfigStore(adapter);
 
 			failPath();
@@ -297,9 +297,9 @@ function errorInLoadTests(failPath: () => void): SuiteFactory {
 		});
 
 		it('sets the config to the last valid config if it had one', async () => {
-			const adapter =  new FakeAdapter();
+			const adapter = new FakeAdapter();
 			const store = new ConfigStore(adapter);
-			
+
 			seed(exampleConfig, adapter);
 			await store.load();
 
@@ -311,5 +311,5 @@ function errorInLoadTests(failPath: () => void): SuiteFactory {
 			expect(store.status).toBe('ready');
 			expect(store.loadError).not.toBeNull();
 		});
-	}
+	};
 }
