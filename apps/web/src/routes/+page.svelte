@@ -15,6 +15,9 @@
         return new LocalStorageAdapter();
     }
 </script>
+{#if store.loadError}
+<p>Failed to load: {store.loadError}</p>
+{/if}
 <h1>Welcome to NamiTab</h1>
 <CommandLine {store} />
 <ShortcutList config={store.config}/>

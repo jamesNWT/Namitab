@@ -104,7 +104,7 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
-		const id = crypto.randomUUID();
+		const id = this.generateRandomId();
 
 		const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
 
@@ -170,5 +170,12 @@ export class ConfigStore implements ConfigStoreLike {
 		}
 
 		return { ok: true, value: undefined };
+	}
+
+	private generateRandomId(): string {
+		const bytes = new Uint8Array(16);
+  		crypto.getRandomValues(bytes);
+
+  		return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 	}
 }
