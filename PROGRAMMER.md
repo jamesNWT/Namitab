@@ -127,6 +127,12 @@ To be clear, we use Result.ok = false within the stack to handle expected "unhap
 
 We let Command handlers return `Result<void> | Promise<Result<void>>` to allow truly synchronous commands to have synchronous implementations (when we await synchr0nous commands the result just passes through).
 
+### ConfigStore:
+
+ConfigStore was a fairly intensive class to write because by design its where all of the things that could go wrong with with keeping storage in sync with program state get turned from rejected promises or thrown errors into a Result, so there's a fair amount of edgecase handling and testing in it. 
+
+One tricky part of this class was handling asynchronous reads and writes to storage, when keeping state consistent means that reads and writes must happen in the order they're called. The underlying APIs to browser storage are asynchronous, so we have to "serialize" those operations. To do this we created a Promise object called "queue" on the configstore to chain our operations on with .then(), in order to make them exectute sequentially in the order in which they were called.  
+
 ## Current goal:
 
-Svelte's ConfigStore
+Web Routes and components
