@@ -2,7 +2,6 @@ import {
 	defaultConfig,
 	toStorageEntries,
 	type Config,
-	type Shortcut,
 	type StorageAdapter
 } from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
@@ -202,7 +201,7 @@ describe('ConfigStore', () => {
 	describe('load', () => {
 		it('sets the config to defaults when there is nothing in storage', async () => {
 			await store.load();
-			expect(store.config).toBe(defaultConfig);
+			expect(store.config).toEqual(defaultConfig);
 			expect(store.status).toBe('ready');
 			expect(store.loadError).toBeUndefined();
 		});
