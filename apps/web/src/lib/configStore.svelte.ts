@@ -24,10 +24,9 @@ export class ConfigStore implements ConfigStoreLike {
 
 	// internal state
 	#adapter: StorageAdapter;
-	#stored: Record<string, unknown> = {};        // in-memory snapshot of the "raw" config data in storage
+	#stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
 	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations are forced to happen sequentially
 	#unsubscribe: () => void;
-	
 
 	constructor(adapter: StorageAdapter) {
 		this.#adapter = adapter;
@@ -105,7 +104,6 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
-
 		const id = crypto.randomUUID();
 
 		const resultAdd = addShortcutTo(this.config, { name: name, url: url, category: category }, id);
@@ -142,7 +140,7 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	findShortcutByName(name: string): Shortcut | undefined {
-		return this.#config.shortcuts.find(sc => sc.name === name);
+		return this.#config.shortcuts.find((sc) => sc.name === name);
 	}
 
 	private async persist(next: Config): Promise<Result<void>> {
@@ -155,7 +153,7 @@ export class ConfigStore implements ConfigStoreLike {
 				error: `refused to mutate storage because it failed to load: ${this.#loadError}`
 			};
 		}
-		
+
 		const nextEntries = toStorageEntries(next);
 		const diff = diffStorageEntries(this.#stored, nextEntries);
 

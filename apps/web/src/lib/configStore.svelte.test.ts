@@ -1,4 +1,10 @@
-import { defaultConfig, toStorageEntries, type Config, type Shortcut, type StorageAdapter } from '@namitab/core';
+import {
+	defaultConfig,
+	toStorageEntries,
+	type Config,
+	type Shortcut,
+	type StorageAdapter
+} from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
 
@@ -153,7 +159,9 @@ describe('ConfigStore', () => {
 			await mutationPromise;
 
 			await vi.waitFor(() => expect(store.config.shortcuts).toHaveLength(2));
-			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(expect.arrayContaining(['gh', 'foo']));
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(
+				expect.arrayContaining(['gh', 'foo'])
+			);
 		});
 
 		it('mutations are blocked if a reload called first makes storage invalid ', async () => {
@@ -221,8 +229,6 @@ describe('ConfigStore', () => {
 				})
 			);
 		});
-
-		it('')
 	});
 
 	describe('addShortcut', () => {
@@ -311,7 +317,7 @@ describe('ConfigStore', () => {
 			expect(removeSpy).not.toHaveBeenCalled();
 			expect(adapter.storageEntries.get('meta')).toBe('invalid');
 			expect(result.error).toContain('refused to mutate storage because it failed to load');
-		})
+		});
 	});
 
 	describe('findShortcutByName', () => {
@@ -328,7 +334,7 @@ describe('ConfigStore', () => {
 			const result = store.findShortcutByName('gh');
 			assert(result);
 			expect(result).toEqual(exampleShortcutGh);
-		})
+		});
 	});
 });
 
