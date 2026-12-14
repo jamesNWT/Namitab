@@ -18,9 +18,9 @@ import {
  */
 export class ConfigStore implements ConfigStoreLike {
 	// accessible
-	#status: 'loading' | 'ready' = 'loading';
-	#loadError?: string;
-	#config: Config = defaultConfig;
+	#status = $state<'loading' | 'ready'>('loading');
+	#loadError?: string = $state();
+	#config = $state<Config>(defaultConfig);
 
 	// internal state
 	#adapter: StorageAdapter;

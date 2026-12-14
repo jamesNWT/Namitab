@@ -67,6 +67,29 @@ describe('ConfigStore', () => {
 		store = new ConfigStore(adapter);
 	});
 
+	it('notifies readers when status changes', async () => {
+		const status = $derived(store.status);
+  		expect(status).toBe('loading');
+  		await store.load();
+  		expect(status).toBe('ready');
+	});
+
+	it('notifies readers when loadError changes', async () => {
+		const loadError = $derived(store.loadError);
+  		expect(loadError).toBeUndefined();
+		adapter.storageEntries.set('meta', 'invalid');
+  		await store.load();
+  		expect(loadError).not.toBeUndefined();
+	});
+
+	it('when config changes', async () => {
+		const config = $derived(store.config);
+		expect(config).toEqual(defaultConfig);
+		await store.load();
+		await store.addShortcut('foo', 'www.example.com', 'misc');
+		expect(config.shortcuts.map((sc) => sc.name)).toContain('foo');
+	})
+
 	it('updates its state if the store was updated from an external source, such as a different tab', async () => {
 		seed(defaultConfig, adapter);
 		await store.load();
