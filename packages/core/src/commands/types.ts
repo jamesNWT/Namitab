@@ -2,10 +2,9 @@ import type { Result } from '../result';
 import type { Shortcut } from '../config/schema';
 
 /**
- * Shape the built-in shortcut commands need from a config store. Defined
- * here rather than imported so `commands` has no forward dependency on the
- * not-yet-built ConfigStore — a real ConfigStore will simply satisfy this
- * shape.
+ * Shape the built-in shortcut commands need from a config store. Defined here,
+ * at the point of consumption, so `core` doesn't depend on the Svelte-based
+ * ConfigStore in apps/web, and tests can fake just this much.
  */
 export interface ConfigStoreLike {
 	addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>>;
