@@ -17,22 +17,23 @@ import {
  * Class for accessing/mutating the Config and keeping it in sync with storage.
  */
 export class ConfigStore implements ConfigStoreLike {
-	#adapter: StorageAdapter;
-	#stored: Record<string, unknown> = {}; // in-memory snapshot of the "raw" config data in storage
-	#config: Config = defaultConfig; // validated config data
-
-	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations
-	// are forced to happen sequentially.
-	#unsubscribe: () => void;
+	// accessible
 	#status: 'loading' | 'ready' = 'loading';
 	#loadError?: string;
+	#config: Config = defaultConfig;
+
+	// internal state
+	#adapter: StorageAdapter;
+	#stored: Record<string, unknown> = {};        // in-memory snapshot of the "raw" config data in storage
+	#queue: Promise<unknown> = Promise.resolve(); // chain async calls to this so that mutations are forced to happen sequentially
+	#unsubscribe: () => void;
+	
 
 	constructor(adapter: StorageAdapter) {
 		this.#adapter = adapter;
 		this.#unsubscribe = this.#adapter.onChange(() => {
 			this.load();
 		});
-		// this.#adapter.onChange(() => { this.load(); })
 	}
 
 	destroy() {
@@ -51,25 +52,14 @@ export class ConfigStore implements ConfigStoreLike {
 		return this.#loadError;
 	}
 
-	/**
-	 * Adds an asynchronous operation to `this.#queue` for serial execution, and allows rejections
-	 * to pass through the queue without interupting later operations.
-	 * @param op the asynchronous operation to chain
-	 * @returns
-	 */
+	// Adds an asynchronous operation to `this.#queue` for serial execution, and allows rejections
+	// to pass through the queue without interupting later operations.
 	#serialize<T>(op: () => Promise<T>): Promise<T> {
 		const run = this.#queue.then(op);
 		this.#queue = run.catch(() => {});
 		return run;
 	}
 
-	/**
-	 * Calls adapter.getAll() and stores its result as state on this ConfigStore if possible.
-	 * - writes retrived storage entries to `this.#stored`
-	 * - calls migrateConfig() on the retrieved entries and stores the result as `this.config`
-	 *
-	 * sets `this.#loaderror` if something goes wrong.
-	 */
 	async load() {
 		return this.#serialize(() => this.#load());
 	}
@@ -110,13 +100,6 @@ export class ConfigStore implements ConfigStoreLike {
 			: { stored: entries, config: this.#config, error: result.error };
 	}
 
-	/**
-	 * Adds a new shortcut to the config.
-	 * @param name shortcut's display name
-	 * @param url shortcut's url
-	 * @param category shortcut's category
-	 * @returns { Promise<Result<Shortcut>> } `Promise` containing `Result` containing the new `Shortcut`
-	 */
 	async addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
 		return this.#serialize(() => this.#addShortcut(name, url, category));
 	}
@@ -162,16 +145,6 @@ export class ConfigStore implements ConfigStoreLike {
 		return this.#config.shortcuts.find(sc => sc.name === name);
 	}
 
-	/**
-	 * Write a new config to storage and then update state. If any storage mutation fails, storage
-	 * could be only partially written, and we don't update our state.
-	 * - calls adapter.set and adapter.remove to update the config in storage
-	 * if that succeeds:
-	 * - updates this.#stored
-	 * - updates this.#config
-	 * @param next the config to persist
-	 * @returns
-	 */
 	private async persist(next: Config): Promise<Result<void>> {
 		if (this.#status === 'loading') {
 			return { ok: false, error: "config hasn't finished loading" };

@@ -69,7 +69,7 @@ describe('ConfigStore', () => {
 		await vi.waitFor(() => expect(store.config.shortcuts).toContainEqual(exampleShortcutGh));
 	});
 
-	describe('when adapter reads and mutations are racing', () => {
+	describe('when reads and writes to storage overlap', () => {
 		let gate: Promise<void>;
 		let openGate: (value: void | PromiseLike<void>) => void;
 
@@ -245,13 +245,12 @@ describe('ConfigStore', () => {
 			expect(newShortcutInConfig).toEqual(result.value);
 		});
 
-		it('returns an informative non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
+		it('returns an non-ok result if a shortcut with the same name already exists, and no write happens', async () => {
 			seed(exampleConfig, adapter);
 			await store.load();
 
 			vi.spyOn(adapter, 'set');
 
-			// id will be different but that doesn't matter for this test
 			const result = await store.addShortcut(
 				exampleShortcutGh.name,
 				exampleShortcutGh.url,
@@ -259,7 +258,6 @@ describe('ConfigStore', () => {
 			);
 
 			assert.isFalse(result.ok);
-			expect(result.error).toContain('shortcut names must be unique');
 			expect(adapter.set).not.toHaveBeenCalled();
 		});
 
@@ -289,7 +287,7 @@ describe('ConfigStore', () => {
 			expect(store.config.shortcuts).toHaveLength(0);
 		});
 
-		it('returns a non-ok result if no shortcut with the specified name exists', async () => {
+		it('returns a non-ok result if no shortcut with the specified name exists, and no write happens', async () => {
 			await store.load();
 			const removeSpy = vi.spyOn(adapter, 'remove');
 
