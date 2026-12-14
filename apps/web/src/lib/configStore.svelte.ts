@@ -159,7 +159,7 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	findShortcutByName(name: string): Shortcut | undefined {
-		return { id: 'foo', name: 'bar', url: 'https://example.com', category: 'misc', order: 1 };
+		return this.#config.shortcuts.find(sc => sc.name === name);
 	}
 
 	/**

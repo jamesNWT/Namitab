@@ -316,7 +316,22 @@ describe('ConfigStore', () => {
 		})
 	});
 
-	// describe('findShortcutByName', () => {});
+	describe('findShortcutByName', () => {
+		it("returns undefined for a shortcut name that isn't in the config", async () => {
+			await store.load();
+			const result = store.findShortcutByName('gh');
+			expect(result).not.toBeDefined();
+		});
+
+		it('returns the shortcut asked for', async () => {
+			seed(exampleConfig, adapter);
+			await store.load();
+
+			const result = store.findShortcutByName('gh');
+			assert(result);
+			expect(result).toEqual(exampleShortcutGh);
+		})
+	});
 });
 
 function errorInLoadTests(failPath: () => void): SuiteFactory {
