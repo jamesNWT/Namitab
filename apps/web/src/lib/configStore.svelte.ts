@@ -121,15 +121,6 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async #addShortcut(name: string, url: string, category: string): Promise<Result<Shortcut>> {
-		if (this.#status === 'loading') {
-			return { ok: false, error: "config hasn't finished loading" };
-		}
-		if (this.#loadError) {
-			return {
-				ok: false,
-				error: `refused to mutate storage because it failed to load: ${this.#loadError}`
-			};
-		}
 
 		const id = crypto.randomUUID();
 
@@ -173,6 +164,16 @@ export class ConfigStore implements ConfigStoreLike {
 	 * @returns
 	 */
 	private async persist(next: Config): Promise<Result<void>> {
+		if (this.#status === 'loading') {
+			return { ok: false, error: "config hasn't finished loading" };
+		}
+		if (this.#loadError) {
+			return {
+				ok: false,
+				error: `refused to mutate storage because it failed to load: ${this.#loadError}`
+			};
+		}
+		
 		const nextEntries = toStorageEntries(next);
 		const diff = diffStorageEntries(this.#stored, nextEntries);
 

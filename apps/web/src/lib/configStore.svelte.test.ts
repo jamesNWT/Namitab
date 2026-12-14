@@ -156,8 +156,7 @@ describe('ConfigStore', () => {
 			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(expect.arrayContaining(['gh', 'foo']));
 		});
 
-		// TODO: not truly a race-condition test, this is just a test that mutations are guarded when the latest load failed.
-		it('mutations are blocked if storage becomes invalid ', async () => {
+		it('mutations are blocked if a reload called first makes storage invalid ', async () => {
 			await store.load(); // page loads
 			adapter.storageEntries.set('meta', 'invalid'); // storage becomes invalid
 
@@ -222,6 +221,8 @@ describe('ConfigStore', () => {
 				})
 			);
 		});
+
+		it('')
 	});
 
 	describe('addShortcut', () => {
