@@ -1,9 +1,4 @@
-import {
-	defaultConfig,
-	toStorageEntries,
-	type Config,
-	type StorageAdapter
-} from '@namitab/core';
+import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
 
@@ -69,17 +64,17 @@ describe('ConfigStore', () => {
 
 	it('notifies readers when status changes', async () => {
 		const status = $derived(store.status);
-  		expect(status).toBe('loading');
-  		await store.load();
-  		expect(status).toBe('ready');
+		expect(status).toBe('loading');
+		await store.load();
+		expect(status).toBe('ready');
 	});
 
 	it('notifies readers when loadError changes', async () => {
 		const loadError = $derived(store.loadError);
-  		expect(loadError).toBeUndefined();
+		expect(loadError).toBeUndefined();
 		adapter.storageEntries.set('meta', 'invalid');
-  		await store.load();
-  		expect(loadError).not.toBeUndefined();
+		await store.load();
+		expect(loadError).not.toBeUndefined();
 	});
 
 	it('when config changes', async () => {
@@ -88,7 +83,7 @@ describe('ConfigStore', () => {
 		await store.load();
 		await store.addShortcut('foo', 'www.example.com', 'misc');
 		expect(config.shortcuts.map((sc) => sc.name)).toContain('foo');
-	})
+	});
 
 	it('updates its state if the store was updated from an external source, such as a different tab', async () => {
 		seed(defaultConfig, adapter);
