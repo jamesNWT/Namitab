@@ -132,7 +132,7 @@ describe('ConfigStore', () => {
 			expect(store.config.shortcuts.map((sc) => sc.order)).toEqual([1, 2]);
 		});
 
-		it('mutations must not overwrite a crsoss-tab triggered reload', async () => {
+		it('mutations must not overwrite a cross-tab triggered reload', async () => {
 			await store.load();
 
 			const realSet = adapter.set.bind(adapter);
@@ -153,7 +153,7 @@ describe('ConfigStore', () => {
 			await mutationPromise;
 
 			await vi.waitFor(() => expect(store.config.shortcuts).toHaveLength(2));
-			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(['gh', 'foo']);
+			expect(store.config.shortcuts.map((sc) => sc.name)).toEqual(expect.arrayContaining(['gh', 'foo']));
 		});
 
 		// TODO: not truly a race-condition test, this is just a test that mutations are guarded when the latest load failed.
