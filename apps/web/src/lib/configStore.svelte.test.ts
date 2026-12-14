@@ -1,4 +1,4 @@
-import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
+import { defaultConfig, toStorageEntries, type Config, type Shortcut, type StorageAdapter } from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
 
@@ -278,7 +278,43 @@ describe('ConfigStore', () => {
 		});
 	});
 
-	// describe('removeShortcut', async () => {});
+	describe('removeShortcut', () => {
+		it('removes a shortcut', async () => {
+			seed(exampleConfig, adapter);
+			await store.load();
+
+			const result = await store.removeShortcut('gh');
+
+			assert.isTrue(result.ok);
+			expect(store.config.shortcuts).toHaveLength(0);
+		});
+
+		it('returns a non-ok result if no shortcut with the specified name exists', async () => {
+			await store.load();
+			const removeSpy = vi.spyOn(adapter, 'remove');
+
+			const result = await store.removeShortcut('foo');
+
+			assert.isFalse(result.ok);
+			expect(removeSpy).not.toHaveBeenCalled();
+		});
+
+		it('refuses to mutate storage after a failed load', async () => {
+			seed(exampleConfig, adapter);
+			await store.load();
+			adapter.storageEntries.set('meta', 'invalid');
+			await store.load();
+			assert.isDefined(store.loadError);
+
+			const removeSpy = vi.spyOn(adapter, 'remove');
+			const result = await store.removeShortcut('gh');
+
+			assert.isFalse(result.ok);
+			expect(removeSpy).not.toHaveBeenCalled();
+			expect(adapter.storageEntries.get('meta')).toBe('invalid');
+			expect(result.error).toContain('refused to mutate storage because it failed to load');
+		})
+	});
 
 	// describe('findShortcutByName', () => {});
 });

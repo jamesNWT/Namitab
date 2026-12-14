@@ -4,6 +4,7 @@ import {
 	type Result,
 	type StorageAdapter,
 	addShortcut as addShortcutTo,
+	removeShortcut as removeShortcutFrom,
 	type Config,
 	diffStorageEntries,
 	toStorageEntries,
@@ -146,7 +147,15 @@ export class ConfigStore implements ConfigStoreLike {
 	}
 
 	async removeShortcut(name: string): Promise<Result<void>> {
-		return { ok: true, value: undefined };
+		return this.#serialize(() => this.#removeShortcut(name));
+	}
+
+	async #removeShortcut(name: string): Promise<Result<void>> {
+		const resultRemove = removeShortcutFrom(this.config, name);
+		if (!resultRemove.ok) {
+			return resultRemove;
+		}
+		return await this.persist(resultRemove.value);
 	}
 
 	findShortcutByName(name: string): Shortcut | undefined {
