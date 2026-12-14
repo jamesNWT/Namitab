@@ -1,2 +1,21 @@
-<h1>Welcome to SvelteKit</h1>
+<script lang="ts">
+	import { ConfigStore } from "$lib";
+	import { LocalStorageAdapter, type StorageAdapter } from "@namitab/core";
+	import CommandLine from "./commandLine.svelte";
+    import ShortcutList from "./shortcutList.svelte";
+
+    const adapter: StorageAdapter = chooseStorageAdapter();
+
+    const store = new ConfigStore(adapter);
+
+    store.load();
+
+    // stand-in for functionality I assume will become clear later.
+    function chooseStorageAdapter() {
+        return new LocalStorageAdapter();
+    }
+</script>
+<h1>Welcome to NamiTab</h1>
+<CommandLine {store} />
+<ShortcutList config={store.config}/>
 <p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
