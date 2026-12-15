@@ -16,12 +16,14 @@ export class MemoryAdapter implements StorageAdapter {
 	}
 
 	async getAll(): Promise<Record<string, unknown>> {
-		return Object.fromEntries(this.#storage);
+		// Clone on the way in and out so callers can't mutate stored values by reference, matching
+		// adapters that serialize (e.g. LocalStorageAdapter via JSON).
+		return structuredClone(Object.fromEntries(this.#storage));
 	}
 
 	async set(entries: Record<string, unknown>): Promise<void> {
 		Object.keys(entries).forEach((k) => {
-			this.#storage.set(k, entries[k]);
+			this.#storage.set(k, structuredClone(entries[k]));
 		});
 		this.emit(entries, []);
 	}
