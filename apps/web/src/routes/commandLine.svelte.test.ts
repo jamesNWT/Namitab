@@ -1,18 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import type { StorageAdapter } from '@namitab/core';
+import { MemoryAdapter, type StorageAdapter } from '@namitab/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigStore } from '$lib';
 import CommandLine from './commandLine.svelte';
-
-function emptyAdapter(): StorageAdapter {
-	return {
-		getAll: async () => ({}),
-		set: async () => {},
-		remove: async () => {},
-		onChange: () => () => {}
-	};
-}
 
 async function submit(text: string) {
 	const input = screen.getByRole('textbox');
@@ -22,9 +13,11 @@ async function submit(text: string) {
 
 describe('CommandLine', () => {
 	let store: ConfigStore;
+	let adapter: StorageAdapter;
 
 	beforeEach(async () => {
-		store = new ConfigStore(emptyAdapter());
+		adapter = new MemoryAdapter();
+		store = new ConfigStore(adapter);
 		await store.load();
 		render(CommandLine, { store });
 	});

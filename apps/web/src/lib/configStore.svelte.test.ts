@@ -1,8 +1,12 @@
-import { defaultConfig, toStorageEntries, type Config, type StorageAdapter } from '@namitab/core';
+import {
+	defaultConfig,
+	toStorageEntries,
+	type Config,
+	type StorageAdapter,
+	type ChangeListener
+} from '@namitab/core';
 import { assert, beforeEach, describe, expect, it, vi, type SuiteFactory } from 'vitest';
 import { ConfigStore } from './configStore.svelte';
-
-type ChangeListener = (changed: Record<string, unknown>, removed: string[]) => void; // TODO: should this be exported as a type from core?
 
 const exampleShortcutGh = {
 	id: 'abc',

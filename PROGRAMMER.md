@@ -129,14 +129,22 @@ We let Command handlers return `Result<void> | Promise<Result<void>>` to allow t
 
 ### ConfigStore:
 
-ConfigStore was a fairly intensive class to write because by design its where all of the things that could go wrong with with keeping storage in sync with program state get turned from rejected promises or thrown errors into a Result, so there's a fair amount of edgecase handling and testing in it. 
+ConfigStore was a fairly intensive class to write because by design its where all of the things that could go wrong with with keeping storage in sync with program state get turned from rejected promises or thrown errors into a Result, so there's a fair amount of edgecase handling and testing in it.
 
 One tricky part of this class was handling asynchronous reads and writes to storage, when keeping state consistent means that reads and writes must happen in the order they're called. The underlying APIs to browser storage are asynchronous, so we have to "serialize" those operations. To do this we created a Promise object called "queue" on the configstore to chain our operations on with .then(), in order to make them exectute sequentially in the order in which they were called.
 
 ### Early web components work:
 
-Wrote a basic commandline and shortcutslist svelte component to prove the concept of svelte components interacting with and reacting to the configstore. In the future we may need to use context instead of props to manage the state in the configstore. 
+Wrote a basic commandline and shortcutslist svelte component to prove the concept of svelte components interacting with and reacting to the configstore. In the future we may need to use context instead of props to manage the state in the configstore.
+
+### Claude plan for next chunk of work
+
+I vibeplanned the next chunk of work since after getting the first web components stood up the next step seemed ambiguous. I laid out my idea for next steps myself but had claude verify they made sense.
+
+### MemoryAdapter
+
+In order to test the UI without persistent writes to localStorage, I wrote a MemoryAdapter that can plug in to the configstore that uses an in-memory map to hold the "persistant" config that clears on reloads.
 
 ## Current goal:
 
-Figure out what the next goal should be.
+Readable error messages from core

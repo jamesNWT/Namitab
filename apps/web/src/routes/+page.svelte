@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ConfigStore } from '$lib';
-	import { LocalStorageAdapter, type StorageAdapter } from '@namitab/core';
+	import { LocalStorageAdapter, MemoryAdapter, type StorageAdapter } from '@namitab/core';
 	import CommandLine from './commandLine.svelte';
 	import ShortcutList from './shortcutList.svelte';
 
@@ -11,7 +11,10 @@
 	store.load();
 
 	// stand-in for functionality I assume will become clear later.
-	function chooseStorageAdapter() {
+	function chooseStorageAdapter(): StorageAdapter {
+		if (window.location.href.includes('?storage=memory') && import.meta.env.DEV) {
+			return new MemoryAdapter(true);
+		}
 		return new LocalStorageAdapter();
 	}
 </script>
