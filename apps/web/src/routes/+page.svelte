@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { ConfigStore } from '$lib';
 	import { LocalStorageAdapter, MemoryAdapter, type StorageAdapter } from '@namitab/core';
-	import CommandLine from './commandLine.svelte';
-	import ShortcutList from './shortcutList.svelte';
+	import CommandLine from '$lib/components/CommandLine.svelte';
+	import ShortcutList from '$lib/components/ShortcutList.svelte';
 
 	const adapter: StorageAdapter = chooseStorageAdapter();
 
