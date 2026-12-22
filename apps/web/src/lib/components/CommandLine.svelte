@@ -20,7 +20,7 @@
 
 			result.then((r) => {
 				if (!r.ok) {
-					console.log('something went wrong: ' + r.error);
+					console.log(r.error);
 					return;
 				}
 				text = '';

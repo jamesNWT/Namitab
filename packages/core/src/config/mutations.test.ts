@@ -56,7 +56,7 @@ describe('addShortcut', () => {
 			'anything'
 		);
 		assert.isFalse(res.ok);
-		expect(res.error).toContain('shortcut names must be unique');
+		expect(res.error).toBe('shortcuts: shortcut names must be unique');
 	});
 
 	it('adds a new shortcut with order (max existing order)+1 even if there are gaps', () => {
@@ -97,6 +97,6 @@ describe('removeShortcut', () => {
 		const badName = 'something';
 		const res = removeShortcut(exampleConfig, badName);
 		assert.isFalse(res.ok);
-		expect(res.error).toContain(`no shortcut with name ${badName}`);
+		expect(res.error).toBe(`no shortcut with name ${badName} in config to remove`);
 	});
 });

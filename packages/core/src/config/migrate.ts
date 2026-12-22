@@ -4,7 +4,13 @@ import type { Result } from '../result';
 function validateConfig(raw: unknown): Result<Config> {
 	const result = configSchemaV1.safeParse(raw);
 	if (!result.success) {
-		return { ok: false, error: result.error.message };
+		if (result.error.issues.length === 0) {
+			return { ok: false, error: 'something went wrong during parsing' };
+		}
+		return {
+			ok: false,
+			error: result.error.issues.map((i) => i.path + ': ' + i.message).join('; ')
+		};
 	}
 	return { ok: true, value: result.data };
 }

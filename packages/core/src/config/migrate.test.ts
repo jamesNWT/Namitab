@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, assert } from 'vitest';
 import { migrateConfig } from './migrate';
 import { defaultConfig } from './defaults';
+import { Shortcut } from './schema';
 
 describe('migrateConfig', () => {
 	it('accepts the default config', () => {
@@ -21,5 +22,18 @@ describe('migrateConfig', () => {
 	it('rejects undefined without throwing', () => {
 		expect(() => migrateConfig(undefined)).not.toThrow();
 		expect(migrateConfig(undefined).ok).toBe(false);
+	});
+
+	it('prints a sensible readable error when it rejects', () => {
+		const sc: Shortcut = {
+			id: 'abc',
+			name: 'foo',
+			url: 'www.example.com',
+			category: 'misc',
+			order: 1
+		};
+		const result = migrateConfig({ ...defaultConfig, shortcuts: [sc, sc] });
+		assert.isFalse(result.ok);
+		expect(result.error).toBe('shortcuts: shortcut names must be unique');
 	});
 });
